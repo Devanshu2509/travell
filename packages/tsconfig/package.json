@@ -1,0 +1,16 @@
+{
+  "name": "@travell/tsconfig",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shared TypeScript configurations for the Travell monorepo.",
+  "files": [
+    "base.json",
+    "nestjs.json",
+    "node.json"
+  ],
+  "exports": {
+    "./base.json": "./base.json",
+    "./nestjs.json": "./nestjs.json",
+    "./node.json": "./node.json"
+  }
+}

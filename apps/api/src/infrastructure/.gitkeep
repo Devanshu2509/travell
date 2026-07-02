@@ -1,0 +1,5 @@
+# infrastructure/
+#
+# Adapters to external systems: database (Drizzle/PostgreSQL), cache (Redis),
+# and other I/O concerns. Keeps technical detail out of the domain modules.
+# Empty until the persistence and caching layers are designed.

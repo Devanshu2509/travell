@@ -1,0 +1,4 @@
+# config/
+#
+# Application configuration loading and validation (composed from
+# @travell/config). Empty until configuration requirements are defined.

@@ -1,0 +1,5 @@
+# common/
+#
+# Cross-cutting, framework-level building blocks shared across modules:
+# guards, interceptors, filters, pipes, decorators, and shared utilities.
+# Empty until the architecture is designed. No business logic here.
