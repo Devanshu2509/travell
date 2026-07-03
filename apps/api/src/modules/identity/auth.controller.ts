@@ -5,6 +5,7 @@ import type { AuthenticatedUser } from '../../common/auth/jwt-payload';
 import { JwtAuthGuard } from '../../common/auth/jwt-auth.guard';
 import { AuthService } from './auth.service';
 import { LogoutDto } from './dto/logout.dto';
+import { PasswordLoginDto } from './dto/password-login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { RequestOtpDto } from './dto/request-otp.dto';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
@@ -30,6 +31,23 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async verifyOtp(@Body() dto: VerifyOtpDto) {
     const result = await this.authService.verifyOtp(dto.channel, dto.identifier, dto.code);
+    return {
+      accessToken: result.tokens.accessToken,
+      refreshToken: result.tokens.refreshToken,
+      expiresInSeconds: result.tokens.expiresInSeconds,
+      isNewUser: result.isNewUser,
+      user: { id: result.userId, onboardingState: result.onboardingState },
+    };
+  }
+
+  /**
+   * Authenticate an existing email account with a password. Returns the same
+   * token/user envelope as OTP verification (`isNewUser` is always false).
+   */
+  @Post('password/login')
+  @HttpCode(HttpStatus.OK)
+  async passwordLogin(@Body() dto: PasswordLoginDto) {
+    const result = await this.authService.loginWithPassword(dto.email, dto.password);
     return {
       accessToken: result.tokens.accessToken,
       refreshToken: result.tokens.refreshToken,

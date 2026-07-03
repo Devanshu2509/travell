@@ -9,10 +9,13 @@ import { type NewUserRow, type UserRow, users } from './users.schema';
 /** Which contact method a user authenticated with. */
 export type ContactChannel = 'PHONE' | 'EMAIL';
 
-export interface ProfileInput {
+export interface ProfileUpdate {
   fullName: string;
-  dateOfBirth: string;
-  languagesSpoken: string[];
+  bio?: string;
+  city?: string;
+  country?: string;
+  dateOfBirth?: string;
+  languagesSpoken?: string[];
   profilePictureUrl?: string;
 }
 
@@ -53,19 +56,40 @@ export class UsersService {
     return row!;
   }
 
-  async completeProfile(id: string, input: ProfileInput): Promise<UserRow> {
+  /**
+   * Partial profile update. `fullName` is always set; other fields are only
+   * touched when present in the payload. An empty optional string clears the
+   * field (stored as null) rather than being persisted as "". Onboarding state
+   * advances on first completion and never moves backwards, so editing an
+   * already-onboarded user preserves ONBOARDING_COMPLETED.
+   */
+  async updateProfile(id: string, input: ProfileUpdate): Promise<UserRow> {
     const user = await this.requireUser(id);
-    const [row] = await this.db
-      .update(users)
-      .set({
-        fullName: input.fullName,
-        dateOfBirth: input.dateOfBirth,
-        languagesSpoken: input.languagesSpoken,
-        profilePictureUrl: input.profilePictureUrl ?? null,
-        onboardingState: stateAfterProfile(user.onboardingState),
-      })
-      .where(eq(users.id, id))
-      .returning();
+
+    const changes: Partial<NewUserRow> = {
+      fullName: input.fullName,
+      onboardingState: stateAfterProfile(user.onboardingState),
+    };
+    if (input.bio !== undefined) {
+      changes.bio = input.bio === '' ? null : input.bio;
+    }
+    if (input.city !== undefined) {
+      changes.city = input.city === '' ? null : input.city;
+    }
+    if (input.country !== undefined) {
+      changes.country = input.country === '' ? null : input.country;
+    }
+    if (input.profilePictureUrl !== undefined) {
+      changes.profilePictureUrl = input.profilePictureUrl === '' ? null : input.profilePictureUrl;
+    }
+    if (input.dateOfBirth !== undefined) {
+      changes.dateOfBirth = input.dateOfBirth;
+    }
+    if (input.languagesSpoken !== undefined) {
+      changes.languagesSpoken = input.languagesSpoken;
+    }
+
+    const [row] = await this.db.update(users).set(changes).where(eq(users.id, id)).returning();
     return row!;
   }
 
@@ -88,7 +112,43 @@ export class UsersService {
     return row!;
   }
 
-  private async requireUser(id: string): Promise<UserRow> {
+  async setEmail(id: string, email: string): Promise<UserRow> {
+    const [row] = await this.db
+      .update(users)
+      .set({ email, emailVerifiedAt: Date.now() })
+      .where(eq(users.id, id))
+      .returning();
+    return row!;
+  }
+
+  async setPhone(id: string, phone: string): Promise<UserRow> {
+    const [row] = await this.db
+      .update(users)
+      .set({ phone, phoneVerifiedAt: Date.now() })
+      .where(eq(users.id, id))
+      .returning();
+    return row!;
+  }
+
+  async setPasswordHash(id: string, passwordHash: string): Promise<UserRow> {
+    const [row] = await this.db
+      .update(users)
+      .set({ passwordHash })
+      .where(eq(users.id, id))
+      .returning();
+    return row!;
+  }
+
+  async markDeletionRequested(id: string): Promise<UserRow> {
+    const [row] = await this.db
+      .update(users)
+      .set({ deletionRequestedAt: Date.now() })
+      .where(eq(users.id, id))
+      .returning();
+    return row!;
+  }
+
+  async requireUser(id: string): Promise<UserRow> {
     const user = await this.findById(id);
     if (!user) {
       throw new NotFoundException({ code: 'USER_NOT_FOUND', message: 'User not found.' });

@@ -18,13 +18,22 @@ export function EmailAuthScreen({ navigation }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const onContinue = async () => {
+  // Returns the normalized email, or null after surfacing a validation error.
+  const validEmail = (): string | null => {
     const identifier = email.trim().toLowerCase();
     if (!isValidEmail(identifier)) {
       setError('Enter a valid email address.');
-      return;
+      return null;
     }
     setError(null);
+    return identifier;
+  };
+
+  const onContinueWithOtp = async () => {
+    const identifier = validEmail();
+    if (!identifier) {
+      return;
+    }
     setLoading(true);
     try {
       await authApi.requestOtp('EMAIL', identifier);
@@ -38,10 +47,20 @@ export function EmailAuthScreen({ navigation }: Props) {
     }
   };
 
+  const onContinueWithPassword = () => {
+    const identifier = validEmail();
+    if (!identifier) {
+      return;
+    }
+    navigation.navigate('PasswordLogin', { email: identifier });
+  };
+
   return (
     <Screen scroll>
-      <Text style={styles.title}>Enter your email</Text>
-      <Text style={styles.subtitle}>We will email you a 6-digit verification code.</Text>
+      <Text style={styles.title}>Continue with email</Text>
+      <Text style={styles.subtitle}>
+        Enter your email, then verify with a one-time code or your password.
+      </Text>
 
       <View style={styles.form}>
         <TextField
@@ -56,7 +75,14 @@ export function EmailAuthScreen({ navigation }: Props) {
           autoFocus
           autoComplete="email"
         />
-        <Button title="Send code" onPress={onContinue} loading={loading} />
+        <Button title="Continue with OTP" onPress={onContinueWithOtp} loading={loading} />
+        <Button
+          title="Continue with password"
+          variant="secondary"
+          onPress={onContinueWithPassword}
+          disabled={loading}
+          style={styles.gap}
+        />
       </View>
     </Screen>
   );
@@ -66,4 +92,5 @@ const styles = StyleSheet.create({
   title: { fontSize: fontSize.xl, fontWeight: '700', color: colors.text },
   subtitle: { fontSize: fontSize.md, color: colors.muted, marginTop: spacing.sm },
   form: { marginTop: spacing.xxl },
+  gap: { marginTop: spacing.md },
 });

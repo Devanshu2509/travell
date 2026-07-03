@@ -22,14 +22,19 @@ export const users = pgTable('users', {
   email: text('email').unique(),
   phoneVerifiedAt: bigint('phone_verified_at', { mode: 'number' }),
   emailVerifiedAt: bigint('email_verified_at', { mode: 'number' }),
+  passwordHash: text('password_hash'),
 
   fullName: text('full_name'),
+  bio: text('bio'),
+  city: text('city'),
+  country: text('country'),
   dateOfBirth: date('date_of_birth', { mode: 'string' }),
   languagesSpoken: text('languages_spoken').array(),
   profilePictureUrl: text('profile_picture_url'),
 
   onboardingState: onboardingStateEnum('onboarding_state').notNull().default('AUTHENTICATED'),
   communityGuidelinesAcceptedAt: bigint('community_guidelines_accepted_at', { mode: 'number' }),
+  deletionRequestedAt: bigint('deletion_requested_at', { mode: 'number' }),
 
   createdAt: bigint('created_at', { mode: 'number' })
     .notNull()

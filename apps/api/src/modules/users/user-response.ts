@@ -6,11 +6,16 @@ export interface UserResponse {
   phone: string | null;
   email: string | null;
   fullName: string | null;
+  bio: string | null;
+  city: string | null;
+  country: string | null;
   dateOfBirth: string | null;
   languagesSpoken: string[] | null;
   profilePictureUrl: string | null;
   onboardingState: UserRow['onboardingState'];
   communityGuidelinesAcceptedAt: number | null;
+  hasPassword: boolean;
+  deletionRequestedAt: number | null;
   createdAt: number;
 }
 
@@ -20,11 +25,16 @@ export function toUserResponse(user: UserRow): UserResponse {
     phone: user.phone,
     email: user.email,
     fullName: user.fullName,
+    bio: user.bio,
+    city: user.city,
+    country: user.country,
     dateOfBirth: user.dateOfBirth,
     languagesSpoken: user.languagesSpoken,
     profilePictureUrl: user.profilePictureUrl,
     onboardingState: user.onboardingState,
     communityGuidelinesAcceptedAt: user.communityGuidelinesAcceptedAt,
+    hasPassword: user.passwordHash !== null,
+    deletionRequestedAt: user.deletionRequestedAt,
     createdAt: user.createdAt,
   };
 }

@@ -23,11 +23,16 @@ export interface User {
   phone: string | null;
   email: string | null;
   fullName: string | null;
+  bio: string | null;
+  city: string | null;
+  country: string | null;
   dateOfBirth: string | null;
   languagesSpoken: string[] | null;
   profilePictureUrl: string | null;
   onboardingState: OnboardingState;
   communityGuidelinesAcceptedAt: number | null;
+  hasPassword: boolean;
+  deletionRequestedAt: number | null;
   createdAt: number;
 }
 
@@ -36,4 +41,14 @@ export interface CompleteProfileInput {
   dateOfBirth: string;
   languagesSpoken: string[];
   profilePictureUrl?: string;
+}
+
+/** Fields editable from the Profile screen. Only `fullName` is required. */
+export interface UpdateProfileInput {
+  fullName: string;
+  bio?: string;
+  city?: string;
+  country?: string;
+  dateOfBirth?: string;
+  languagesSpoken?: string[];
 }

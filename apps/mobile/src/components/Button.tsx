@@ -1,82 +1,103 @@
 import {
   ActivityIndicator,
-  Pressable,
-  type StyleProp,
   StyleSheet,
   Text,
   View,
+  type StyleProp,
   type ViewStyle,
 } from 'react-native';
 
-import { colors, fontSize, radius, spacing } from '../theme/theme';
+import { colors, opacity, radius, spacing, typography } from '../theme/theme';
+import { AnimatedPressable } from './AnimatedPressable';
 
-type Variant = 'primary' | 'secondary';
+type Variant = 'primary' | 'secondary' | 'danger';
+type Size = 'sm' | 'md' | 'lg';
 
 interface ButtonProps {
   title: string;
   onPress?: () => void;
   variant?: Variant;
+  size?: Size;
   loading?: boolean;
   disabled?: boolean;
   subtitle?: string;
   style?: StyleProp<ViewStyle>;
 }
 
+const HEIGHT: Record<Size, number> = { sm: 44, md: 52, lg: 56 };
+
 export function Button({
   title,
   onPress,
   variant = 'primary',
+  size = 'md',
   loading = false,
   disabled = false,
   subtitle,
   style,
 }: ButtonProps) {
   const isDisabled = disabled || loading;
-  const isPrimary = variant === 'primary';
+  const containerStyle =
+    variant === 'primary'
+      ? styles.primary
+      : variant === 'danger'
+        ? styles.danger
+        : styles.secondary;
+  const labelStyle =
+    variant === 'primary'
+      ? styles.labelPrimary
+      : variant === 'danger'
+        ? styles.labelDanger
+        : styles.labelSecondary;
+  const indicatorColor =
+    variant === 'primary' ? colors.white : variant === 'danger' ? colors.danger : colors.brand;
 
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
+      accessibilityState={{ disabled: isDisabled, busy: loading }}
       onPress={onPress}
       disabled={isDisabled}
-      style={({ pressed }) => [
+      scaleTo={isDisabled ? 1 : 0.98}
+      style={[
         styles.base,
-        isPrimary ? styles.primary : styles.secondary,
+        { minHeight: HEIGHT[size] },
+        containerStyle,
         isDisabled && styles.disabled,
-        pressed && !isDisabled && styles.pressed,
         style,
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={isPrimary ? colors.white : colors.primary} />
+        <ActivityIndicator color={indicatorColor} />
       ) : (
         <View style={styles.labelWrap}>
-          <Text style={[styles.label, isPrimary ? styles.labelPrimary : styles.labelSecondary]}>
-            {title}
-          </Text>
+          <Text style={[typography.button, labelStyle]}>{title}</Text>
           {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
         </View>
       )}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 52,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
     flexDirection: 'row',
   },
-  primary: { backgroundColor: colors.primary },
-  secondary: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border },
-  disabled: { backgroundColor: colors.disabled, borderColor: colors.disabled },
-  pressed: { opacity: 0.85 },
+  primary: { backgroundColor: colors.brand },
+  secondary: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  danger: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.danger },
+  disabled: {
+    backgroundColor: colors.disabledBg,
+    borderColor: colors.disabledBg,
+    opacity: opacity.disabled,
+  },
   labelWrap: { alignItems: 'center' },
-  label: { fontSize: fontSize.md, fontWeight: '600' },
   labelPrimary: { color: colors.white },
   labelSecondary: { color: colors.text },
-  subtitle: { fontSize: fontSize.sm, color: colors.muted, marginTop: 2 },
+  labelDanger: { color: colors.danger },
+  subtitle: { ...typography.caption, color: colors.muted, marginTop: 2 },
 });

@@ -1,37 +1,52 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { StyleSheet, Text } from 'react-native';
 
-import { colors, fontSize, radius, spacing } from '../theme/theme';
+import { colors, iconSize, radius, spacing, typography } from '../theme/theme';
+import { AnimatedPressable } from './AnimatedPressable';
 
 interface ChipProps {
   label: string;
   selected: boolean;
   onPress: () => void;
+  /** Optional leading icon (used for category chips). */
+  icon?: keyof typeof Ionicons.glyphMap;
 }
 
-/** A small selectable pill (used for language selection). */
-export function Chip({ label, selected, onPress }: ChipProps) {
+/** A small selectable pill — language selection and Home category filters. */
+export function Chip({ label, selected, onPress, icon }: ChipProps) {
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
       style={[styles.chip, selected && styles.chipSelected]}
     >
+      {icon ? (
+        <Ionicons
+          name={icon}
+          size={iconSize.xs}
+          color={selected ? colors.white : colors.textSecondary}
+          style={styles.icon}
+        />
+      ) : null}
       <Text style={[styles.text, selected && styles.textSelected]}>{label}</Text>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
 const styles = StyleSheet.create({
   chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.lg,
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
   },
-  chipSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
-  text: { fontSize: fontSize.sm, color: colors.text },
+  chipSelected: { backgroundColor: colors.brand, borderColor: colors.brand },
+  icon: { marginRight: spacing.xs },
+  text: { ...typography.subhead, color: colors.textSecondary },
   textSelected: { color: colors.white, fontWeight: '600' },
 });

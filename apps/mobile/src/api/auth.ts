@@ -16,6 +16,13 @@ export const authApi = {
     });
   },
 
+  loginWithPassword(email: string, password: string): Promise<VerifyOtpResult> {
+    return apiRequest('/auth/password/login', {
+      method: 'POST',
+      body: { email, password },
+    });
+  },
+
   refresh(refreshToken: string): Promise<AuthTokens> {
     return apiRequest('/auth/refresh', { method: 'POST', body: { refreshToken } });
   },

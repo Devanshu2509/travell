@@ -5,11 +5,12 @@ import { useAuth } from '../auth/AuthContext';
 import { CommunityGuidelinesScreen } from '../screens/CommunityGuidelinesScreen';
 import { CompleteProfileScreen } from '../screens/CompleteProfileScreen';
 import { EmailAuthScreen } from '../screens/EmailAuthScreen';
-import { HomeScreen } from '../screens/HomeScreen';
 import { OtpVerifyScreen } from '../screens/OtpVerifyScreen';
+import { PasswordLoginScreen } from '../screens/PasswordLoginScreen';
 import { PhoneAuthScreen } from '../screens/PhoneAuthScreen';
 import { SplashScreen } from '../screens/SplashScreen';
 import { WelcomeScreen } from '../screens/WelcomeScreen';
+import { AppTabs } from './AppTabs';
 import type { RootStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -17,7 +18,8 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 /**
  * Navigation is driven entirely by auth + onboarding state. Changing state in
  * AuthContext swaps the visible screen set — there are no manual navigation
- * calls between onboarding steps, and a fully-onboarded user lands on Home.
+ * calls between onboarding steps, and a fully-onboarded user lands in the
+ * bottom-tab app shell.
  */
 export function RootNavigator() {
   const { status, user } = useAuth();
@@ -36,6 +38,7 @@ export function RootNavigator() {
             <Stack.Screen name="Welcome" component={WelcomeScreen} />
             <Stack.Screen name="PhoneAuth" component={PhoneAuthScreen} />
             <Stack.Screen name="EmailAuth" component={EmailAuthScreen} />
+            <Stack.Screen name="PasswordLogin" component={PasswordLoginScreen} />
             <Stack.Screen name="OtpVerify" component={OtpVerifyScreen} />
           </>
         ) : onboardingState === 'AUTHENTICATED' ? (
@@ -43,7 +46,7 @@ export function RootNavigator() {
         ) : onboardingState === 'PROFILE_COMPLETED' ? (
           <Stack.Screen name="CommunityGuidelines" component={CommunityGuidelinesScreen} />
         ) : (
-          <Stack.Screen name="Home" component={HomeScreen} />
+          <Stack.Screen name="MainTabs" component={AppTabs} />
         )}
       </Stack.Navigator>
     </NavigationContainer>

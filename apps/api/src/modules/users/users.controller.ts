@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Get,
@@ -14,7 +13,7 @@ import {
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import type { AuthenticatedUser } from '../../common/auth/jwt-payload';
 import { JwtAuthGuard } from '../../common/auth/jwt-auth.guard';
-import { CompleteProfileDto } from './dto/complete-profile.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 import { type UserResponse, toUserResponse } from './user-response';
 import { UsersService } from './users.service';
 
@@ -36,19 +35,16 @@ export class UsersController {
     return toUserResponse(user);
   }
 
-  /** Complete the basic profile → PROFILE_COMPLETED. */
+  /**
+   * Create/update the profile. Used by the onboarding "complete profile" step
+   * (advances onboarding state) and by later profile editing (state preserved).
+   */
   @Patch('me/profile')
-  async completeProfile(
+  async updateProfile(
     @CurrentUser() principal: AuthenticatedUser,
-    @Body() dto: CompleteProfileDto,
+    @Body() dto: UpdateProfileDto,
   ): Promise<UserResponse> {
-    if (new Date(dto.dateOfBirth).getTime() > Date.now()) {
-      throw new BadRequestException({
-        code: 'VAL_001',
-        message: 'Date of birth cannot be in the future.',
-      });
-    }
-    const user = await this.usersService.completeProfile(principal.id, dto);
+    const user = await this.usersService.updateProfile(principal.id, dto);
     return toUserResponse(user);
   }
 

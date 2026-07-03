@@ -1,7 +1,8 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
 
 import type { OnboardingState } from '../users/onboarding';
 import { UsersService } from '../users/users.service';
+import { verifyPassword } from './account/password.util';
 import { isValidContact, normalizeContact } from './contact';
 import { OtpService } from './otp/otp.service';
 import type { OtpChannel } from './otp/otp-sender';
@@ -46,6 +47,32 @@ export class AuthService {
       userId: user.id,
       onboardingState: user.onboardingState,
       isNewUser: existing === null,
+    };
+  }
+
+  /**
+   * Authenticate an existing email account with a password. Offered only for
+   * the email channel (phone always uses OTP). Missing user, no password set,
+   * and wrong password all return the same INVALID_CREDENTIALS error so the
+   * endpoint can't be used to probe which emails exist or have a password.
+   */
+  async loginWithPassword(rawEmail: string, password: string): Promise<AuthResult> {
+    const identifier = this.normalizeOrThrow('EMAIL', rawEmail);
+    const user = await this.usersService.findByContact('EMAIL', identifier);
+
+    if (!user?.passwordHash || !(await verifyPassword(password, user.passwordHash))) {
+      throw new UnauthorizedException({
+        code: 'INVALID_CREDENTIALS',
+        message: 'Incorrect email or password.',
+      });
+    }
+
+    const tokens = await this.tokenService.issue(user.id);
+    return {
+      tokens,
+      userId: user.id,
+      onboardingState: user.onboardingState,
+      isNewUser: false,
     };
   }
 

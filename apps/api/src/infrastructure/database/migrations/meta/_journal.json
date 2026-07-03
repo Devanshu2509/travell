@@ -8,6 +8,20 @@
       "when": 1783065476941,
       "tag": "0000_mean_nebula",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1783086858279,
+      "tag": "0001_certain_tattoo",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1783088065694,
+      "tag": "0002_public_valkyrie",
+      "breakpoints": true
     }
   ]
 }
