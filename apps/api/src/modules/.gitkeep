@@ -1,5 +1,0 @@
-# modules/
-#
-# Business domain modules of the modular monolith. Each module owns its
-# controllers, services, and domain logic behind a clear boundary.
-# Empty until product domains are defined.

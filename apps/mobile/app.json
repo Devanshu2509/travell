@@ -12,6 +12,7 @@
     "android": {},
     "web": {
       "bundler": "metro"
-    }
+    },
+    "plugins": ["expo-secure-store", "@react-native-community/datetimepicker"]
   }
 }

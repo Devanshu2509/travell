@@ -12,5 +12,11 @@ export default tseslint.config(...base, {
     '@typescript-eslint/interface-name-prefix': 'off',
     '@typescript-eslint/explicit-function-return-type': 'off',
     '@typescript-eslint/explicit-module-boundary-types': 'off',
+    // NestJS relies on `emitDecoratorMetadata`: constructor-injected classes must
+    // be VALUE imports so their runtime reference survives for DI metadata. The
+    // consistent-type-imports autofix rewrites them to `import type`, which the
+    // compiler elides and silently breaks dependency injection. Disable it for
+    // Nest code.
+    '@typescript-eslint/consistent-type-imports': 'off',
   },
 });

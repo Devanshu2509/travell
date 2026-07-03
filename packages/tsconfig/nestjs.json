@@ -11,6 +11,7 @@
     "emitDecoratorMetadata": true,
     "experimentalDecorators": true,
     "isolatedModules": false,
-    "declaration": false
+    "declaration": false,
+    "incremental": false
   }
 }

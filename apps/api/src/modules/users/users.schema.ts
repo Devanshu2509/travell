@@ -1,0 +1,45 @@
+import { bigint, date, pgEnum, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { v7 as uuidv7 } from 'uuid';
+
+export const onboardingStateEnum = pgEnum('onboarding_state', [
+  'AUTHENTICATED',
+  'PROFILE_COMPLETED',
+  'ONBOARDING_COMPLETED',
+]);
+
+/**
+ * The user aggregate root. A user authenticates with EITHER a phone OR an email
+ * during onboarding; the unused contact stays null until added later (deferred).
+ * Timestamps are epoch-millisecond integers per project convention; `date_of_birth`
+ * is a calendar date. `deleted_at` supports soft deletion (unused this milestone).
+ */
+export const users = pgTable('users', {
+  id: uuid('id')
+    .primaryKey()
+    .$defaultFn(() => uuidv7()),
+
+  phone: text('phone').unique(),
+  email: text('email').unique(),
+  phoneVerifiedAt: bigint('phone_verified_at', { mode: 'number' }),
+  emailVerifiedAt: bigint('email_verified_at', { mode: 'number' }),
+
+  fullName: text('full_name'),
+  dateOfBirth: date('date_of_birth', { mode: 'string' }),
+  languagesSpoken: text('languages_spoken').array(),
+  profilePictureUrl: text('profile_picture_url'),
+
+  onboardingState: onboardingStateEnum('onboarding_state').notNull().default('AUTHENTICATED'),
+  communityGuidelinesAcceptedAt: bigint('community_guidelines_accepted_at', { mode: 'number' }),
+
+  createdAt: bigint('created_at', { mode: 'number' })
+    .notNull()
+    .$defaultFn(() => Date.now()),
+  updatedAt: bigint('updated_at', { mode: 'number' })
+    .notNull()
+    .$defaultFn(() => Date.now())
+    .$onUpdateFn(() => Date.now()),
+  deletedAt: bigint('deleted_at', { mode: 'number' }),
+});
+
+export type UserRow = typeof users.$inferSelect;
+export type NewUserRow = typeof users.$inferInsert;

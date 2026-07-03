@@ -29,7 +29,10 @@ export default tseslint.config(
     plugins: { 'react-hooks': reactHooks },
     rules: {
       ...reactHooks.configs.recommended.rules,
+      // Not needed with the automatic JSX runtime (Expo/Babel).
       'react/react-in-jsx-scope': 'off',
+      // TypeScript already validates component props; propTypes are redundant.
+      'react/prop-types': 'off',
     },
   },
 );
