@@ -14,7 +14,8 @@
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "db:seed": "ts-node -P tsconfig.seed.json src/infrastructure/database/seed.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",

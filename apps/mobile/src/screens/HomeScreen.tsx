@@ -1,40 +1,29 @@
 import { Ionicons } from '@expo/vector-icons';
-import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
-import { useState } from 'react';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { ApiError } from '../api/client';
+import { homeApi } from '../api/home';
+import type { HomeFeed } from '../api/types';
+import { useAuth } from '../auth/AuthContext';
 import { AppHeader } from '../components/AppHeader';
 import { Avatar } from '../components/Avatar';
 import { Badge } from '../components/Badge';
 import { Card } from '../components/Card';
 import { Chip } from '../components/Chip';
 import { EmptyState } from '../components/EmptyState';
+import { ExperienceCard, ExperienceRow } from '../components/ExperienceCard';
 import { FadeInView } from '../components/FadeInView';
 import { Screen } from '../components/Screen';
 import { SearchBar } from '../components/SearchBar';
 import { Section } from '../components/Section';
 import { Skeleton } from '../components/Skeleton';
-import { useAuth } from '../auth/AuthContext';
-import type { AppTabParamList } from '../navigation/types';
+import type { AppTabParamList, HomeStackParamList } from '../navigation/types';
 import { colors, iconSize, radius, spacing, typography } from '../theme/theme';
 
-type Props = BottomTabScreenProps<AppTabParamList, 'Home'>;
-
-/** Travell's marketplace facets — experiences & people, never hotels/stays. */
-const CATEGORIES: { key: string; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-  { key: 'experiences', label: 'Experiences', icon: 'sparkles-outline' },
-  { key: 'buddies', label: 'Local Buddies', icon: 'people-outline' },
-  { key: 'food', label: 'Food Walks', icon: 'restaurant-outline' },
-  { key: 'gems', label: 'Hidden Gems', icon: 'diamond-outline' },
-  { key: 'nightlife', label: 'Nightlife', icon: 'moon-outline' },
-  { key: 'cafes', label: 'Cafés', icon: 'cafe-outline' },
-  { key: 'culture', label: 'Culture', icon: 'color-palette-outline' },
-  { key: 'adventure', label: 'Adventure', icon: 'trail-sign-outline' },
-  { key: 'photography', label: 'Photography', icon: 'camera-outline' },
-  { key: 'wellness', label: 'Wellness', icon: 'leaf-outline' },
-  { key: 'tours', label: 'City Tours', icon: 'map-outline' },
-  { key: 'events', label: 'Events', icon: 'musical-notes-outline' },
-];
+type Props = NativeStackScreenProps<HomeStackParamList, 'HomeFeed'>;
 
 function greetingForNow(): string {
   const hour = new Date().getHours();
@@ -43,12 +32,15 @@ function greetingForNow(): string {
   return 'Good evening';
 }
 
-/** Placeholder card shaped like an experience (loading state — no fake data). */
-function ExperienceSkeleton() {
+function CategoryChipSkeleton() {
+  return <Skeleton width={112} height={38} radius={radius.pill} />;
+}
+
+function ExperienceCardSkeleton() {
   return (
-    <Card padded={false} style={styles.experienceCard}>
-      <Skeleton width="100%" height={140} radius={0} />
-      <View style={styles.experienceBody}>
+    <Card padded={false} style={styles.cardSkeleton}>
+      <Skeleton width="100%" height={150} radius={0} />
+      <View style={styles.cardSkeletonBody}>
         <Skeleton width="85%" height={14} />
         <Skeleton width="55%" height={12} style={styles.gapXs} />
         <Skeleton width="40%" height={12} style={styles.gapXs} />
@@ -57,29 +49,15 @@ function ExperienceSkeleton() {
   );
 }
 
-/** Placeholder card shaped like a Local Buddy. */
-function BuddySkeleton() {
+function ExperienceRowSkeleton() {
   return (
-    <Card style={styles.buddyCard}>
-      <View style={styles.buddyInner}>
-        <Skeleton width={64} height={64} radius={radius.pill} />
-        <Skeleton width="70%" height={12} style={styles.gapMd} />
-        <Skeleton width="45%" height={11} style={styles.gapXs} />
-      </View>
-    </Card>
-  );
-}
-
-/** Placeholder row for the recommendations feed. */
-function RecommendationSkeleton() {
-  return (
-    <Card style={styles.recCard}>
-      <View style={styles.recRow}>
-        <Skeleton width={72} height={72} radius={radius.md} />
-        <View style={styles.recBody}>
-          <Skeleton width="70%" height={14} />
+    <Card padded={false} style={styles.rowSkeleton}>
+      <View style={styles.rowSkeletonInner}>
+        <Skeleton width={104} height={104} radius={0} />
+        <View style={styles.rowSkeletonBody}>
+          <Skeleton width="60%" height={12} />
+          <Skeleton width="80%" height={14} style={styles.gapXs} />
           <Skeleton width="45%" height={12} style={styles.gapXs} />
-          <Skeleton width="30%" height={12} style={styles.gapXs} />
         </View>
       </View>
     </Card>
@@ -89,9 +67,46 @@ function RecommendationSkeleton() {
 export function HomeScreen({ navigation }: Props) {
   const { user } = useAuth();
   const firstName = user?.fullName?.trim().split(/\s+/)[0];
-  const [category, setCategory] = useState('experiences');
 
-  const goToProfile = () => navigation.navigate('Profile');
+  const [feed, setFeed] = useState<HomeFeed | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setError(null);
+    setLoading(true);
+    try {
+      setFeed(await homeApi.getFeed());
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'We couldn’t load your feed.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // The Profile tab lives on the parent tab navigator, not this stack.
+  const goToProfile = () =>
+    navigation.getParent<BottomTabNavigationProp<AppTabParamList>>()?.navigate('Profile');
+  const openExperience = (id: string) => navigation.navigate('ExperienceDetails', { id });
+
+  const showSkeleton = loading && !feed;
+  const categories = feed?.featuredCategories ?? [];
+  const featured = feed?.featuredExperiences ?? [];
+  const recommended = feed?.recommendedExperiences ?? [];
+  const nearby = feed?.nearbyExperiences ?? [];
+  const selectedSlug = selectedCategory ?? categories[0]?.slug ?? null;
+  const isEmpty =
+    !showSkeleton &&
+    !error &&
+    categories.length === 0 &&
+    featured.length === 0 &&
+    recommended.length === 0 &&
+    nearby.length === 0;
 
   return (
     <Screen edges={['top']} scroll>
@@ -124,25 +139,117 @@ export function HomeScreen({ navigation }: Props) {
         <SearchBar placeholder="Find experiences, locals, hidden gems…" style={styles.search} />
       </FadeInView>
 
-      <FadeInView delay={140}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.categories}
-        >
-          {CATEGORIES.map((item) => (
-            <Chip
-              key={item.key}
-              label={item.label}
-              icon={item.icon}
-              selected={category === item.key}
-              onPress={() => setCategory(item.key)}
-            />
-          ))}
-        </ScrollView>
-      </FadeInView>
+      {error && !feed ? (
+        <EmptyState
+          icon="cloud-offline-outline"
+          title="Couldn’t load your feed"
+          description={error}
+          actionLabel="Try again"
+          onActionPress={load}
+          style={styles.errorState}
+        />
+      ) : isEmpty ? (
+        <EmptyState
+          icon="sparkles-outline"
+          title="No experiences yet"
+          description="New local experiences are on their way. Check back soon."
+          style={styles.errorState}
+        />
+      ) : (
+        <>
+          <FadeInView delay={140}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.categories}
+            >
+              {showSkeleton
+                ? [0, 1, 2, 3, 4].map((i) => <CategoryChipSkeleton key={i} />)
+                : categories.map((category) => (
+                    <Chip
+                      key={category.id}
+                      label={category.name}
+                      icon={category.icon as keyof typeof Ionicons.glyphMap}
+                      selected={selectedSlug === category.slug}
+                      onPress={() => setSelectedCategory(category.slug)}
+                    />
+                  ))}
+            </ScrollView>
+          </FadeInView>
 
-      <FadeInView delay={190}>
+          {showSkeleton || featured.length > 0 ? (
+            <FadeInView delay={190}>
+              <Section
+                title="Featured experiences"
+                actionLabel="See all"
+                onActionPress={() => undefined}
+              >
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.hRow}
+                >
+                  {showSkeleton
+                    ? [0, 1, 2].map((i) => <ExperienceCardSkeleton key={i} />)
+                    : featured.map((experience) => (
+                        <ExperienceCard
+                          key={experience.id}
+                          experience={experience}
+                          onPress={() => openExperience(experience.id)}
+                        />
+                      ))}
+                </ScrollView>
+              </Section>
+            </FadeInView>
+          ) : null}
+
+          {showSkeleton || recommended.length > 0 ? (
+            <FadeInView delay={240}>
+              <Section title="Recommended for you">
+                {showSkeleton
+                  ? [0, 1, 2].map((i) => <ExperienceRowSkeleton key={i} />)
+                  : recommended.map((experience) => (
+                      <View key={experience.id} style={styles.rowGap}>
+                        <ExperienceRow
+                          experience={experience}
+                          onPress={() => openExperience(experience.id)}
+                        />
+                      </View>
+                    ))}
+              </Section>
+            </FadeInView>
+          ) : null}
+
+          {showSkeleton || nearby.length > 0 ? (
+            <FadeInView delay={290}>
+              <Section
+                title="Nearby experiences"
+                subtitle="Around you"
+                actionLabel="See all"
+                onActionPress={() => undefined}
+              >
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.hRow}
+                >
+                  {showSkeleton
+                    ? [0, 1, 2].map((i) => <ExperienceCardSkeleton key={i} />)
+                    : nearby.map((experience) => (
+                        <ExperienceCard
+                          key={experience.id}
+                          experience={experience}
+                          onPress={() => openExperience(experience.id)}
+                        />
+                      ))}
+                </ScrollView>
+              </Section>
+            </FadeInView>
+          ) : null}
+        </>
+      )}
+
+      <FadeInView delay={340}>
         <Card onPress={goToProfile} style={styles.promo} elevated>
           <View style={styles.promoRow}>
             <View style={styles.promoText}>
@@ -158,63 +265,6 @@ export function HomeScreen({ navigation }: Props) {
           </View>
         </Card>
       </FadeInView>
-
-      <FadeInView delay={240}>
-        <Section
-          title="Nearby experiences"
-          subtitle="Curated by locals near you"
-          actionLabel="See all"
-          onActionPress={() => undefined}
-        >
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.hRow}
-          >
-            <ExperienceSkeleton />
-            <ExperienceSkeleton />
-            <ExperienceSkeleton />
-          </ScrollView>
-        </Section>
-      </FadeInView>
-
-      <FadeInView delay={290}>
-        <Section
-          title="Local Buddies near you"
-          actionLabel="See all"
-          onActionPress={() => undefined}
-        >
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.hRow}
-          >
-            <BuddySkeleton />
-            <BuddySkeleton />
-            <BuddySkeleton />
-            <BuddySkeleton />
-          </ScrollView>
-        </Section>
-      </FadeInView>
-
-      <FadeInView delay={340}>
-        <Section title="Recommended for you">
-          <RecommendationSkeleton />
-          <RecommendationSkeleton />
-        </Section>
-      </FadeInView>
-
-      <FadeInView delay={390}>
-        <Section title="Recent activity">
-          <Card padded style={styles.activityCard}>
-            <EmptyState
-              icon="time-outline"
-              title="Nothing here yet"
-              description="Your searches, saved spots, and plans will show up here."
-            />
-          </Card>
-        </Section>
-      </FadeInView>
     </Screen>
   );
 }
@@ -225,8 +275,18 @@ const styles = StyleSheet.create({
   greetingTitle: { ...typography.h1, color: colors.text, marginTop: spacing.xs },
   search: { marginTop: spacing.xl },
   categories: { gap: spacing.sm, paddingVertical: spacing.xl },
+  errorState: { marginTop: spacing.xxl, marginBottom: spacing.xl },
+  hRow: { gap: spacing.md, paddingBottom: spacing.xs, paddingRight: spacing.xs },
+  rowGap: { marginBottom: spacing.md },
+  // Skeletons
+  cardSkeleton: { width: 260, overflow: 'hidden' },
+  cardSkeletonBody: { padding: spacing.md },
+  rowSkeleton: { overflow: 'hidden', marginBottom: spacing.md },
+  rowSkeletonInner: { flexDirection: 'row' },
+  rowSkeletonBody: { flex: 1, padding: spacing.md },
+  gapXs: { marginTop: spacing.sm },
   // Promo
-  promo: { backgroundColor: colors.brand, borderColor: colors.brand, marginBottom: spacing.xl },
+  promo: { backgroundColor: colors.brand, borderColor: colors.brand, marginTop: spacing.sm },
   promoRow: { flexDirection: 'row', alignItems: 'center' },
   promoText: { flex: 1, paddingRight: spacing.md },
   promoBadge: { backgroundColor: 'rgba(255,255,255,0.9)' },
@@ -240,17 +300,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // Horizontal carousels
-  hRow: { gap: spacing.md, paddingBottom: spacing.xs, paddingRight: spacing.xs },
-  experienceCard: { width: 240, overflow: 'hidden' },
-  experienceBody: { padding: spacing.md },
-  buddyCard: { width: 150, alignItems: 'center' },
-  buddyInner: { alignItems: 'center', width: '100%' },
-  // Recommendations
-  recCard: { marginBottom: spacing.md },
-  recRow: { flexDirection: 'row', alignItems: 'center' },
-  recBody: { flex: 1, marginLeft: spacing.md },
-  activityCard: { paddingVertical: spacing.xl },
-  gapXs: { marginTop: spacing.sm },
-  gapMd: { marginTop: spacing.md },
 });

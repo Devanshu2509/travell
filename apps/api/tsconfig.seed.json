@@ -1,0 +1,16 @@
+{
+  "//": "Standalone config for `ts-node` seed runs. No `extends` chain — ts-node resolves relative `extends` through pnpm symlinks incorrectly, so this keeps everything the seed needs inline.",
+  "compilerOptions": {
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "types": ["node"]
+  }
+}

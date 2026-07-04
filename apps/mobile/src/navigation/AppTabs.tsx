@@ -1,13 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
-import { BookingsScreen } from '../screens/BookingsScreen';
-import { DiscoverScreen } from '../screens/DiscoverScreen';
-import { HomeScreen } from '../screens/HomeScreen';
-import { MessagesScreen } from '../screens/MessagesScreen';
 import { Platform } from 'react-native';
 
+import { BookingsScreen } from '../screens/BookingsScreen';
+import { DiscoverScreen } from '../screens/DiscoverScreen';
+import { MessagesScreen } from '../screens/MessagesScreen';
 import { colors, fontWeight, spacing } from '../theme/theme';
+import { HomeStack } from './HomeStack';
 import { ProfileStack } from './ProfileStack';
 import type { AppTabParamList } from './types';
 
@@ -45,7 +45,7 @@ export function AppTabs() {
         ),
       })}
     >
-      <Tab.Screen name="Home" component={HomeScreen} />
+      <Tab.Screen name="Home" component={HomeStack} />
       <Tab.Screen name="Discover" component={DiscoverScreen} />
       <Tab.Screen name="Bookings" component={BookingsScreen} />
       <Tab.Screen name="Messages" component={MessagesScreen} />

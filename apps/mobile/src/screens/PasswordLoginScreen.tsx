@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { authApi } from '../api/auth';
 import { ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
+import { BackButton } from '../components/BackButton';
 import { Button } from '../components/Button';
 import { Screen } from '../components/Screen';
 import { TextField } from '../components/TextField';
@@ -58,6 +59,7 @@ export function PasswordLoginScreen({ route, navigation }: Props) {
 
   return (
     <Screen scroll>
+      <BackButton style={styles.back} />
       <Text style={styles.title}>Enter your password</Text>
       <Text style={styles.subtitle}>Log in to {email}.</Text>
 
@@ -89,6 +91,7 @@ export function PasswordLoginScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  back: { marginBottom: spacing.lg },
   title: { fontSize: fontSize.xl, fontWeight: '700', color: colors.text },
   subtitle: { fontSize: fontSize.md, color: colors.muted, marginTop: spacing.sm },
   form: { marginTop: spacing.xxl },

@@ -8,8 +8,10 @@
  */
 export * from '../../../modules/users/users.schema';
 export * from '../../../modules/identity/identity.schema';
+export * from '../../../modules/experiences/experiences.schema';
 
+import { categories, experiences } from '../../../modules/experiences/experiences.schema';
 import { otpCodes, refreshTokens } from '../../../modules/identity/identity.schema';
 import { users } from '../../../modules/users/users.schema';
 
-export const schema = { users, otpCodes, refreshTokens };
+export const schema = { users, otpCodes, refreshTokens, categories, experiences };

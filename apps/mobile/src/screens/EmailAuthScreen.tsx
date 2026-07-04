@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { authApi } from '../api/auth';
 import { ApiError } from '../api/client';
+import { BackButton } from '../components/BackButton';
 import { Button } from '../components/Button';
 import { Screen } from '../components/Screen';
 import { TextField } from '../components/TextField';
@@ -57,6 +58,7 @@ export function EmailAuthScreen({ navigation }: Props) {
 
   return (
     <Screen scroll>
+      <BackButton style={styles.back} />
       <Text style={styles.title}>Continue with email</Text>
       <Text style={styles.subtitle}>
         Enter your email, then verify with a one-time code or your password.
@@ -89,6 +91,7 @@ export function EmailAuthScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  back: { marginBottom: spacing.lg },
   title: { fontSize: fontSize.xl, fontWeight: '700', color: colors.text },
   subtitle: { fontSize: fontSize.md, color: colors.muted, marginTop: spacing.sm },
   form: { marginTop: spacing.xxl },

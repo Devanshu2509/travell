@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { authApi } from '../api/auth';
 import { ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
+import { BackButton } from '../components/BackButton';
 import { Button } from '../components/Button';
 import { Screen } from '../components/Screen';
 import { TextField } from '../components/TextField';
@@ -63,6 +64,7 @@ export function OtpVerifyScreen({ route, navigation }: Props) {
 
   return (
     <Screen scroll>
+      <BackButton style={styles.topBack} />
       <Text style={styles.title}>Enter the code</Text>
       <Text style={styles.subtitle}>We sent a 6-digit code to {identifier}.</Text>
 
@@ -105,6 +107,7 @@ export function OtpVerifyScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  topBack: { marginBottom: spacing.lg },
   title: { fontSize: fontSize.xl, fontWeight: '700', color: colors.text },
   subtitle: { fontSize: fontSize.md, color: colors.muted, marginTop: spacing.sm },
   form: { marginTop: spacing.xxl },

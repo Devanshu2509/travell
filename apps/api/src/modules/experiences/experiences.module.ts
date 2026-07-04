@@ -1,11 +1,17 @@
 import { Module } from '@nestjs/common';
 
+import { ExperiencesController } from './experiences.controller';
+import { HomeController } from './home.controller';
+import { ExperiencesService } from './experiences.service';
+
 /**
- * Experiences domain.
- *
- * Placeholder module establishing the domain boundary within the modular
- * monolith. No business logic, controllers, aggregates, or persistence yet —
- * these are added when the Experiences domain is implemented.
+ * Experiences domain. Owns categories + experiences and serves the Home feed.
+ * Reads the database directly via the global DRIZZLE provider; no cross-domain
+ * dependencies yet.
  */
-@Module({})
+@Module({
+  controllers: [HomeController, ExperiencesController],
+  providers: [ExperiencesService],
+  exports: [ExperiencesService],
+})
 export class ExperiencesModule {}

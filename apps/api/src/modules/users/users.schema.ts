@@ -8,6 +8,18 @@ export const onboardingStateEnum = pgEnum('onboarding_state', [
 ]);
 
 /**
+ * Account-level status, separate from onboarding progress. ACTIVE is the normal
+ * state; the others support moderation / self-service down the line. Persisted
+ * only for now — no gating logic is wired up yet.
+ */
+export const userStatusEnum = pgEnum('user_status', [
+  'ACTIVE',
+  'SUSPENDED',
+  'BANNED',
+  'DEACTIVATED',
+]);
+
+/**
  * The user aggregate root. A user authenticates with EITHER a phone OR an email
  * during onboarding; the unused contact stays null until added later (deferred).
  * Timestamps are epoch-millisecond integers per project convention; `date_of_birth`
@@ -33,6 +45,7 @@ export const users = pgTable('users', {
   profilePictureUrl: text('profile_picture_url'),
 
   onboardingState: onboardingStateEnum('onboarding_state').notNull().default('AUTHENTICATED'),
+  status: userStatusEnum('status').notNull().default('ACTIVE'),
   communityGuidelinesAcceptedAt: bigint('community_guidelines_accepted_at', { mode: 'number' }),
   deletionRequestedAt: bigint('deletion_requested_at', { mode: 'number' }),
 

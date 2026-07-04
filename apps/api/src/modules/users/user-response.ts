@@ -13,6 +13,7 @@ export interface UserResponse {
   languagesSpoken: string[] | null;
   profilePictureUrl: string | null;
   onboardingState: UserRow['onboardingState'];
+  status: UserRow['status'];
   communityGuidelinesAcceptedAt: number | null;
   hasPassword: boolean;
   deletionRequestedAt: number | null;
@@ -32,6 +33,7 @@ export function toUserResponse(user: UserRow): UserResponse {
     languagesSpoken: user.languagesSpoken,
     profilePictureUrl: user.profilePictureUrl,
     onboardingState: user.onboardingState,
+    status: user.status,
     communityGuidelinesAcceptedAt: user.communityGuidelinesAcceptedAt,
     hasPassword: user.passwordHash !== null,
     deletionRequestedAt: user.deletionRequestedAt,

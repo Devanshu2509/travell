@@ -21,6 +21,12 @@ export type AppTabParamList = {
   Profile: undefined;
 };
 
+/** Stack nested under the Home tab (feed + pushed detail screens). */
+export type HomeStackParamList = {
+  HomeFeed: undefined;
+  ExperienceDetails: { id: string };
+};
+
 /** Stack nested under the Profile tab (entry point for future profile features). */
 export type ProfileStackParamList = {
   ProfileHome: undefined;
