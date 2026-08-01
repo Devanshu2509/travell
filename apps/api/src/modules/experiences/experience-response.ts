@@ -8,7 +8,11 @@ export interface CategoryResponse {
   icon: string;
 }
 
-/** Public experience shape used by the Home feed cards. */
+/**
+ * Public experience shape. An experience is a host's *example activity* (a
+ * portfolio item), not a bookable product — it appears nested inside a host
+ * profile, never as a top-level marketplace entity.
+ */
 export interface ExperienceResponse {
   id: string;
   title: string;
@@ -25,14 +29,7 @@ export interface ExperienceResponse {
   createdAt: number;
 }
 
-export interface HomeFeedResponse {
-  featuredCategories: CategoryResponse[];
-  featuredExperiences: ExperienceResponse[];
-  recommendedExperiences: ExperienceResponse[];
-  nearbyExperiences: ExperienceResponse[];
-}
-
-/** The full experience shown on the Experience Details screen. */
+/** The full experience shown on the (secondary) example-experience detail. */
 export interface ExperienceDetailResponse extends ExperienceResponse {
   fullDescription: string | null;
   meetingPoint: string | null;

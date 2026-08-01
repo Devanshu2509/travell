@@ -139,6 +139,16 @@ export class UsersService {
     return row!;
   }
 
+  /** Mark the user as an approved host. Idempotent. */
+  async markAsHost(id: string): Promise<UserRow> {
+    const [row] = await this.db
+      .update(users)
+      .set({ hostStatus: 'APPROVED' })
+      .where(eq(users.id, id))
+      .returning();
+    return row!;
+  }
+
   async markDeletionRequested(id: string): Promise<UserRow> {
     const [row] = await this.db
       .update(users)

@@ -20,6 +20,14 @@ export const userStatusEnum = pgEnum('user_status', [
 ]);
 
 /**
+ * The user's status as a host. `NONE` = not a host; `APPROVED` is set when a
+ * host application is approved; `SUSPENDED` covers future host offboarding.
+ * Lets authorization check the user directly instead of querying
+ * host_applications on every request.
+ */
+export const hostStatusEnum = pgEnum('host_status', ['NONE', 'APPROVED', 'SUSPENDED']);
+
+/**
  * The user aggregate root. A user authenticates with EITHER a phone OR an email
  * during onboarding; the unused contact stays null until added later (deferred).
  * Timestamps are epoch-millisecond integers per project convention; `date_of_birth`
@@ -46,6 +54,7 @@ export const users = pgTable('users', {
 
   onboardingState: onboardingStateEnum('onboarding_state').notNull().default('AUTHENTICATED'),
   status: userStatusEnum('status').notNull().default('ACTIVE'),
+  hostStatus: hostStatusEnum('host_status').notNull().default('NONE'),
   communityGuidelinesAcceptedAt: bigint('community_guidelines_accepted_at', { mode: 'number' }),
   deletionRequestedAt: bigint('deletion_requested_at', { mode: 'number' }),
 

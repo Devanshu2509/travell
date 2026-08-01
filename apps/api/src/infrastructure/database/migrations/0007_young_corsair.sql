@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "is_host" boolean DEFAULT false NOT NULL;

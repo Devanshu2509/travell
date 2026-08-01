@@ -16,6 +16,27 @@ export interface CategorySeed {
   sortOrder: number;
 }
 
+/**
+ * A seeded host — the primary marketplace entity. Each seeded host is published
+ * so the host-first Home/Discover feeds have content. `specialties` are category
+ * slugs; every experience is assigned to the first host whose specialties cover
+ * its category (see the seed runner), so hosts own their example experiences.
+ */
+export interface HostSeed {
+  key: string; // stable local key used to derive a demo login email + images
+  displayName: string;
+  headline: string;
+  bio: string;
+  primaryCity: string;
+  country: string;
+  cities: string[];
+  languages: string[];
+  specialties: string[]; // category slugs → seeded into host_specialties
+  fromPriceAmount: number; // minor units
+  fromPriceCurrency: string;
+  trending: boolean;
+}
+
 export interface ExperienceSeed {
   categorySlug: string;
   title: string;
@@ -51,6 +72,84 @@ export const CATEGORY_SEED: CategorySeed[] = [
 ];
 
 const INR = 'INR';
+
+/**
+ * Seeded hosts. Specialties collectively cover every category slug so each
+ * experience maps to exactly one host. Ordered so the newest (last) shows up in
+ * the "Recently joined" rail.
+ */
+export const HOST_SEED: HostSeed[] = [
+  {
+    key: 'priya',
+    displayName: 'Priya Sharma',
+    headline: 'Old Delhi food & heritage, one lane at a time',
+    bio: 'Born and raised in the lanes of Chandni Chowk, I love showing travellers the Delhi I grew up in — the food, the stories, and the corners guidebooks miss.',
+    primaryCity: 'Delhi',
+    country: 'India',
+    cities: ['Delhi'],
+    languages: ['English', 'Hindi'],
+    specialties: ['food-walks', 'culture'],
+    fromPriceAmount: 90000,
+    fromPriceCurrency: INR,
+    trending: true,
+  },
+  {
+    key: 'arjun',
+    displayName: 'Arjun Mehta',
+    headline: 'Photographer chasing Delhi’s light & hidden ruins',
+    bio: 'I’m a photographer who knows where the good light falls. Whether it’s sunrise at India Gate or a forgotten haveli, I’ll help you see — and shoot — the city differently.',
+    primaryCity: 'Delhi',
+    country: 'India',
+    cities: ['Delhi'],
+    languages: ['English', 'Hindi'],
+    specialties: ['photography', 'hidden-gems'],
+    fromPriceAmount: 90000,
+    fromPriceCurrency: INR,
+    trending: true,
+  },
+  {
+    key: 'neha',
+    displayName: 'Neha Kapoor',
+    headline: 'Café culture, calm mornings & slow days',
+    bio: 'From heritage tea houses to rooftop espresso and morning yoga, I curate relaxed days for people who want to feel the city rather than rush through it.',
+    primaryCity: 'Delhi',
+    country: 'India',
+    cities: ['Delhi'],
+    languages: ['English', 'Hindi'],
+    specialties: ['cafes', 'wellness'],
+    fromPriceAmount: 80000,
+    fromPriceCurrency: INR,
+    trending: false,
+  },
+  {
+    key: 'kabir',
+    displayName: 'Kabir Rao',
+    headline: 'Art, music & the living history of the capital',
+    bio: 'A culture nerd and gig-goer. I’ll take you through galleries, Sufi shrines, indie venues and grand avenues — the creative pulse of Delhi, past and present.',
+    primaryCity: 'Delhi',
+    country: 'India',
+    cities: ['Delhi'],
+    languages: ['English', 'Hindi'],
+    specialties: ['culture', 'events', 'city-tours'],
+    fromPriceAmount: 90000,
+    fromPriceCurrency: INR,
+    trending: false,
+  },
+  {
+    key: 'rohan',
+    displayName: 'Rohan Singh',
+    headline: 'Gurgaon nights & Aravalli mornings',
+    bio: 'Equal parts night owl and trail runner. I know Gurgaon’s best taprooms and rooftops, and the quiet hill trails just beyond the city for when you want to escape it.',
+    primaryCity: 'Gurgaon',
+    country: 'India',
+    cities: ['Gurgaon'],
+    languages: ['English', 'Hindi'],
+    specialties: ['nightlife', 'adventure'],
+    fromPriceAmount: 175000,
+    fromPriceCurrency: INR,
+    trending: true,
+  },
+];
 
 // Shared, standard detail copy so per-experience data stays concise (not excessive).
 const CANCELLATION = 'Free cancellation up to 24 hours before the experience starts.';
@@ -453,4 +552,19 @@ export function seedGalleryImageUrls(index: number): string[] {
   return [1, 2, 3, 4].map(
     (n) => `https://picsum.photos/seed/travell-experience-${index + 1}-${n}/800/600`,
   );
+}
+
+/** Deterministic host portrait/avatar. */
+export function seedHostAvatarUrl(key: string): string {
+  return `https://i.pravatar.cc/300?u=travell-host-${key}`;
+}
+
+/** Deterministic host hero/cover image. */
+export function seedHostHeroImageUrl(key: string): string {
+  return `https://picsum.photos/seed/travell-host-${key}/1000/700`;
+}
+
+/** 5 deterministic gallery images per host. */
+export function seedHostGalleryUrls(key: string): string[] {
+  return [1, 2, 3, 4, 5].map((n) => `https://picsum.photos/seed/travell-host-${key}-${n}/800/600`);
 }

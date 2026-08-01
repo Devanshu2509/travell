@@ -123,8 +123,7 @@ export function ProfileScreen({ navigation }: Props) {
             leadingIcon="sparkles-outline"
             title="Become a Local Buddy"
             subtitle="Host travelers in your city"
-            trailing={<Badge label="Soon" tone="neutral" />}
-            showChevron={false}
+            onPress={() => navigation.navigate('LocalBuddyHub')}
           />
         </Card>
       </Section>

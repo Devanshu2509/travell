@@ -12,6 +12,8 @@ import { HealthModule } from './health/health.module';
 
 import { IdentityModule } from './modules/identity/identity.module';
 import { UsersModule } from './modules/users/users.module';
+import { HostingModule } from './modules/hosting/hosting.module';
+import { HostsModule } from './modules/hosts/hosts.module';
 import { VerificationModule } from './modules/verification/verification.module';
 import { DiscoveryModule } from './modules/discovery/discovery.module';
 import { ExperiencesModule } from './modules/experiences/experiences.module';
@@ -45,6 +47,8 @@ import { AdministrationModule } from './modules/administration/administration.mo
     // --- Business domains (empty placeholders) ---
     IdentityModule,
     UsersModule,
+    HostingModule,
+    HostsModule,
     VerificationModule,
     DiscoveryModule,
     ExperiencesModule,

@@ -1,26 +1,35 @@
 import 'dotenv/config';
+import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 
 import {
   CATEGORY_SEED,
   EXPERIENCE_SEED,
+  HOST_SEED,
   seedCoverImageUrl,
   seedGalleryImageUrls,
+  seedHostAvatarUrl,
+  seedHostGalleryUrls,
+  seedHostHeroImageUrl,
 } from '../../modules/experiences/experiences.seed-data';
 import {
   categories,
   experiences,
   type NewExperienceRow,
 } from '../../modules/experiences/experiences.schema';
+import { hostProfiles } from '../../modules/hosts/host-profile.schema';
+import { hostSpecialties } from '../../modules/hosts/host-specialty.schema';
+import { users } from '../../modules/users/users.schema';
 
 /**
- * Seeds marketplace categories and experiences. Safe to re-run:
- * categories upsert by slug; experiences are fully replaced (delete + reinsert)
- * so re-running refreshes every field — including detail fields — without
- * duplicating rows. Nothing references experiences yet, so replacing them is
- * safe. Extend the arrays in `experiences.seed-data.ts` and re-run
- * `pnpm --filter @travell/api db:seed`.
+ * Seeds the host-first marketplace: categories, a set of demo host accounts +
+ * PUBLISHED host profiles, and each host's example experiences. Safe to re-run —
+ * categories/users/profiles upsert by their natural key and experiences are
+ * fully replaced (delete + reinsert). Every experience is assigned to the first
+ * host whose specialties cover its category, so hosts own their examples.
+ *
+ * Run with `pnpm --filter @travell/api db:seed`.
  */
 async function main(): Promise<void> {
   const url = process.env.DATABASE_URL;
@@ -29,9 +38,10 @@ async function main(): Promise<void> {
   }
 
   const client = postgres(url, { max: 1 });
-  const db = drizzle(client, { schema: { categories, experiences } });
+  const db = drizzle(client, { schema: { categories, experiences, hostProfiles, users } });
 
   try {
+    // --- Categories (specialties) ---
     for (const category of CATEGORY_SEED) {
       await db
         .insert(categories)
@@ -43,14 +53,86 @@ async function main(): Promise<void> {
     }
     console.log(`Seeded ${CATEGORY_SEED.length} categories.`);
 
+    // --- Hosts: a demo user + PUBLISHED profile per seeded host ---
+    const profileIdByKey = new Map<string, string>();
+    for (const host of HOST_SEED) {
+      const email = `${host.key}@hosts.travell.demo`;
+
+      const [existingUser] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+      const userId =
+        existingUser?.id ??
+        (
+          await db
+            .insert(users)
+            .values({
+              email,
+              emailVerifiedAt: Date.now(),
+              fullName: host.displayName,
+              city: host.primaryCity,
+              country: host.country,
+              onboardingState: 'ONBOARDING_COMPLETED',
+              hostStatus: 'APPROVED',
+            })
+            .returning()
+        )[0]!.id;
+
+      const profileValues = {
+        userId,
+        displayName: host.displayName,
+        headline: host.headline,
+        bio: host.bio,
+        primaryCity: host.primaryCity,
+        country: host.country,
+        cities: host.cities,
+        languages: host.languages,
+        avatarUrl: seedHostAvatarUrl(host.key),
+        heroImageUrl: seedHostHeroImageUrl(host.key),
+        galleryImages: seedHostGalleryUrls(host.key),
+        fromPriceAmount: host.fromPriceAmount,
+        fromPriceCurrency: host.fromPriceCurrency,
+        trending: host.trending,
+        status: 'PUBLISHED' as const,
+      };
+
+      const [profile] = await db
+        .insert(hostProfiles)
+        .values(profileValues)
+        .onConflictDoUpdate({ target: hostProfiles.userId, set: profileValues })
+        .returning();
+      profileIdByKey.set(host.key, profile!.id);
+    }
+    console.log(`Seeded ${HOST_SEED.length} hosts.`);
+
     const idBySlug = new Map((await db.select().from(categories)).map((row) => [row.slug, row.id]));
+
+    // --- Host specialties (many-to-many host_profiles ↔ categories) ---
+    // Fully replaced each run so specialty edits don't leave stale links.
+    await db.delete(hostSpecialties);
+    const specialtyLinks = HOST_SEED.flatMap((host) =>
+      host.specialties.map((slug) => {
+        const categoryId = idBySlug.get(slug);
+        if (!categoryId) {
+          throw new Error(`Unknown specialty slug in host seed: ${slug}`);
+        }
+        return { hostProfileId: profileIdByKey.get(host.key)!, categoryId };
+      }),
+    );
+    await db.insert(hostSpecialties).values(specialtyLinks);
+    console.log(`Seeded ${specialtyLinks.length} host specialties.`);
+
+    // --- Experiences (a host's example activities) ---
 
     const rows: NewExperienceRow[] = EXPERIENCE_SEED.map((experience, index) => {
       const categoryId = idBySlug.get(experience.categorySlug);
       if (!categoryId) {
         throw new Error(`Unknown category slug in seed: ${experience.categorySlug}`);
       }
+      const host = HOST_SEED.find((h) => h.specialties.includes(experience.categorySlug));
+      if (!host) {
+        throw new Error(`No seeded host covers category: ${experience.categorySlug}`);
+      }
       return {
+        hostId: profileIdByKey.get(host.key)!,
         title: experience.title,
         shortDescription: experience.shortDescription,
         fullDescription: experience.fullDescription,

@@ -17,6 +17,7 @@ const category: CategoryRow = {
 
 const experience: ExperienceRow = {
   id: 'exp-1',
+  hostId: 'host-1',
   title: 'Old Delhi Street Food Walk',
   shortDescription: 'Taste your way through Chandni Chowk.',
   coverImageUrl: 'https://example.com/cover.jpg',

@@ -14,6 +14,7 @@ export interface UserResponse {
   profilePictureUrl: string | null;
   onboardingState: UserRow['onboardingState'];
   status: UserRow['status'];
+  hostStatus: UserRow['hostStatus'];
   communityGuidelinesAcceptedAt: number | null;
   hasPassword: boolean;
   deletionRequestedAt: number | null;
@@ -34,6 +35,7 @@ export function toUserResponse(user: UserRow): UserResponse {
     profilePictureUrl: user.profilePictureUrl,
     onboardingState: user.onboardingState,
     status: user.status,
+    hostStatus: user.hostStatus,
     communityGuidelinesAcceptedAt: user.communityGuidelinesAcceptedAt,
     hasPassword: user.passwordHash !== null,
     deletionRequestedAt: user.deletionRequestedAt,

@@ -4,6 +4,8 @@ export type OnboardingState = 'AUTHENTICATED' | 'PROFILE_COMPLETED' | 'ONBOARDIN
 
 export type UserStatus = 'ACTIVE' | 'SUSPENDED' | 'BANNED' | 'DEACTIVATED';
 
+export type HostStatus = 'NONE' | 'APPROVED' | 'SUSPENDED';
+
 export interface AuthTokens {
   accessToken: string;
   refreshToken: string;
@@ -33,6 +35,7 @@ export interface User {
   profilePictureUrl: string | null;
   onboardingState: OnboardingState;
   status: UserStatus;
+  hostStatus: HostStatus;
   communityGuidelinesAcceptedAt: number | null;
   hasPassword: boolean;
   deletionRequestedAt: number | null;
@@ -76,22 +79,111 @@ export interface Experience {
   createdAt: number;
 }
 
-export interface HomeFeed {
-  featuredCategories: Category[];
-  featuredExperiences: Experience[];
-  recommendedExperiences: Experience[];
-  nearbyExperiences: Experience[];
+/** A host card for the Home rails and Discover list (the host is the hero). */
+export interface HostSummary {
+  id: string;
+  displayName: string;
+  headline: string;
+  avatarUrl: string | null;
+  heroImageUrl: string;
+  primaryCity: string;
+  country: string;
+  languages: string[];
+  specialties: Category[];
+  fromPrice: Money | null;
+  trending: boolean;
+  createdAt: number;
 }
 
-/** Full experience for the Details screen (summary fields + detail fields). */
-export interface ExperienceDetail extends Experience {
-  fullDescription: string | null;
-  meetingPoint: string | null;
-  whatsIncluded: string[];
-  whatToBring: string[];
-  cancellationPolicy: string | null;
-  safetyInformation: string | null;
+/** Full host profile (summary + rich sections + example experiences). */
+export interface HostProfile extends HostSummary {
+  bio: string | null;
+  cities: string[];
   galleryImages: string[];
+  /** The host's example activities (portfolio items), not bookable products. */
+  exampleExperiences: Experience[];
+}
+
+/** The Home feed payload: host-first rails plus the specialty chips. */
+export interface HomeFeed {
+  specialties: Category[];
+  trendingHosts: HostSummary[];
+  recentlyJoinedHosts: HostSummary[];
+  recommendedHosts: HostSummary[];
+  nearbyHosts: HostSummary[];
+}
+
+/** The Discover screen payload: all specialties + every published host. */
+export interface DiscoverData {
+  specialties: Category[];
+  hosts: HostSummary[];
+}
+
+// ---------------- Local Buddy application ----------------
+
+export type HostApplicationStatus =
+  | 'NOT_STARTED'
+  | 'DRAFT'
+  | 'SUBMITTED'
+  | 'UNDER_REVIEW'
+  | 'CHANGES_REQUESTED'
+  | 'APPROVED'
+  | 'REJECTED';
+
+export type IdType = 'PASSPORT' | 'DRIVERS_LICENSE' | 'NATIONAL_ID';
+
+/** A flexible verification document (structure supports new types over time). */
+export interface VerificationDocument {
+  type?: IdType;
+  front?: string;
+  back?: string;
+  status?: string;
+}
+
+/** Draft-friendly: every field is optional until submit. */
+export interface ApplicationFormData {
+  aboutYou?: { displayName?: string; headline?: string; about?: string };
+  hosting?: { primaryCity?: string; areas?: string[]; languages?: string[]; categories?: string[] };
+  experience?: { motivation?: string; previousHosting?: string; guestsHosted?: number };
+  verification?: { documents?: VerificationDocument[] };
+  emergencyContact?: { name?: string; relationship?: string; phone?: string };
+  socials?: { instagram?: string; youtube?: string; website?: string; linkedin?: string };
+  agreements?: {
+    communityGuidelines?: boolean;
+    localBuddyAgreement?: boolean;
+    terms?: boolean;
+    privacy?: boolean;
+  };
+}
+
+export interface ApplicationTimelineEntry {
+  type: string;
+  fromStatus: string | null;
+  toStatus: string | null;
+  message: string | null;
+  createdAt: number;
+}
+
+export interface HostApplication {
+  status: HostApplicationStatus;
+  formSchemaVersion: number;
+  formData: ApplicationFormData;
+  currentStep: string | null;
+  completedSteps: string[];
+  submittedAt: number | null;
+  reviewedAt: number | null;
+  reviewComment: string | null;
+  decisionReason: string | null;
+  resubmissionCount: number;
+  canEdit: boolean;
+  timeline: ApplicationTimelineEntry[];
+}
+
+export interface SaveStepInput {
+  section?: keyof ApplicationFormData;
+  data?: Record<string, unknown>;
+  currentStep?: string;
+  completedSteps?: string[];
 }
 
 /** Fields editable from the Profile screen. Only `fullName` is required. */

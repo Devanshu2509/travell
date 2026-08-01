@@ -6,6 +6,8 @@ import { ChangePhoneScreen } from '../screens/ChangePhoneScreen';
 import { DeleteAccountScreen } from '../screens/DeleteAccountScreen';
 import { EditProfileScreen } from '../screens/EditProfileScreen';
 import { InfoPlaceholderScreen } from '../screens/InfoPlaceholderScreen';
+import { LocalBuddyApplicationScreen } from '../screens/localBuddy/LocalBuddyApplicationScreen';
+import { LocalBuddyHubScreen } from '../screens/localBuddy/LocalBuddyHubScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import type { ProfileStackParamList } from './types';
@@ -42,6 +44,12 @@ export function ProfileStack() {
         name="InfoPlaceholder"
         component={InfoPlaceholderScreen}
         options={({ route }) => ({ title: route.params.title })}
+      />
+      <Stack.Screen name="LocalBuddyHub" component={LocalBuddyHubScreen} options={{ title: '' }} />
+      <Stack.Screen
+        name="LocalBuddyApplication"
+        component={LocalBuddyApplicationScreen}
+        options={{ headerShown: false }}
       />
     </Stack.Navigator>
   );

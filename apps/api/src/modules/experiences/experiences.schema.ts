@@ -1,6 +1,8 @@
 import { bigint, boolean, index, integer, pgEnum, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 import { v7 as uuidv7 } from 'uuid';
 
+import { hostProfiles } from '../hosts/host-profile.schema';
+
 /**
  * Experience lifecycle. Only PUBLISHED experiences surface in the Home feed.
  * DRAFT/ARCHIVED exist so the same table supports authoring/retirement later
@@ -32,10 +34,12 @@ export const categories = pgTable('categories', {
 });
 
 /**
- * A bookable local experience. Intentionally minimal — only the fields the Home
- * feed needs. Money is stored as integer minor units + an ISO-4217 currency
- * (project convention); `duration_minutes` is a plain integer. Scheduling,
- * availability, reviews, etc. are deliberately out of scope for this slice.
+ * An example experience — a host's portfolio item demonstrating the kind of
+ * activity they can provide. NOT a bookable product: it always belongs to a
+ * host (`host_id`) and is shown inside that host's profile. Money is stored as
+ * integer minor units + an ISO-4217 currency (project convention);
+ * `duration_minutes` is a plain integer. Scheduling, availability, reviews, etc.
+ * are deliberately out of scope.
  */
 export const experiences = pgTable(
   'experiences',
@@ -43,6 +47,9 @@ export const experiences = pgTable(
     id: uuid('id')
       .primaryKey()
       .$defaultFn(() => uuidv7()),
+    hostId: uuid('host_id')
+      .notNull()
+      .references(() => hostProfiles.id),
     title: text('title').notNull(),
     shortDescription: text('short_description').notNull(),
     coverImageUrl: text('cover_image_url').notNull(),
@@ -80,6 +87,7 @@ export const experiences = pgTable(
   (table) => [
     index('experiences_status_idx').on(table.status),
     index('experiences_category_idx').on(table.categoryId),
+    index('experiences_host_idx').on(table.hostId),
   ],
 );
 

@@ -4,9 +4,9 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Platform } from 'react-native';
 
 import { BookingsScreen } from '../screens/BookingsScreen';
-import { DiscoverScreen } from '../screens/DiscoverScreen';
 import { MessagesScreen } from '../screens/MessagesScreen';
 import { colors, fontWeight, spacing } from '../theme/theme';
+import { DiscoverStack } from './DiscoverStack';
 import { HomeStack } from './HomeStack';
 import { ProfileStack } from './ProfileStack';
 import type { AppTabParamList } from './types';
@@ -46,7 +46,7 @@ export function AppTabs() {
       })}
     >
       <Tab.Screen name="Home" component={HomeStack} />
-      <Tab.Screen name="Discover" component={DiscoverScreen} />
+      <Tab.Screen name="Discover" component={DiscoverStack} />
       <Tab.Screen name="Bookings" component={BookingsScreen} />
       <Tab.Screen name="Messages" component={MessagesScreen} />
       <Tab.Screen name="Profile" component={ProfileStack} />
