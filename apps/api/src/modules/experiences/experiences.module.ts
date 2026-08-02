@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 
 import { ExperiencesController } from './experiences.controller';
 import { ExperiencesService } from './experiences.service';
+import { HostExperiencesService } from './host-experiences.service';
 
 /**
  * Experiences domain. Owns categories + experiences, which are now a host's
@@ -11,7 +12,7 @@ import { ExperiencesService } from './experiences.service';
  */
 @Module({
   controllers: [ExperiencesController],
-  providers: [ExperiencesService],
-  exports: [ExperiencesService],
+  providers: [ExperiencesService, HostExperiencesService],
+  exports: [ExperiencesService, HostExperiencesService],
 })
 export class ExperiencesModule {}

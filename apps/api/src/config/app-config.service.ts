@@ -64,6 +64,26 @@ export class AppConfigService {
     };
   }
 
+  /** Admin sessions: separate secret, shorter refresh window than the app's. */
+  get adminAuth(): {
+    readonly accessSecret: string;
+    readonly accessTtlSeconds: number;
+    readonly refreshTtlDays: number;
+  } {
+    return {
+      accessSecret: this.env.ADMIN_JWT_ACCESS_SECRET,
+      accessTtlSeconds: this.env.ADMIN_JWT_ACCESS_TTL_SECONDS,
+      refreshTtlDays: this.env.ADMIN_JWT_REFRESH_TTL_DAYS,
+    };
+  }
+
+  /** Allowlisted browser origins. An allowlist, never `*`. */
+  get corsOrigins(): string[] {
+    return this.env.CORS_ORIGINS.split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean);
+  }
+
   get otp(): { readonly hashSecret: string } {
     return { hashSecret: this.env.OTP_HASH_SECRET };
   }

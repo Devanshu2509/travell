@@ -1,6 +1,7 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 import { DiscoverScreen } from '../screens/DiscoverScreen';
+import { BookingRequestScreen } from '../screens/bookings/BookingRequestScreen';
 import { HostProfileScreen } from '../screens/HostProfileScreen';
 import type { DiscoverStackParamList } from './types';
 
@@ -16,6 +17,11 @@ export function DiscoverStack() {
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="DiscoverFeed" component={DiscoverScreen} />
       <Stack.Screen name="HostProfile" component={HostProfileScreen} />
+      <Stack.Screen
+        name="BookingRequest"
+        component={BookingRequestScreen}
+        options={{ headerShown: true, title: 'Request booking' }}
+      />
     </Stack.Navigator>
   );
 }

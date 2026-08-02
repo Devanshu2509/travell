@@ -6,6 +6,11 @@ import { ChangePhoneScreen } from '../screens/ChangePhoneScreen';
 import { DeleteAccountScreen } from '../screens/DeleteAccountScreen';
 import { EditProfileScreen } from '../screens/EditProfileScreen';
 import { InfoPlaceholderScreen } from '../screens/InfoPlaceholderScreen';
+import { BookingDetailsScreen } from '../screens/bookings/BookingDetailsScreen';
+import { ReviewScreen } from '../screens/bookings/ReviewScreen';
+import { SessionVerificationScreen } from '../screens/bookings/SessionVerificationScreen';
+import { HostBookingRequestsScreen } from '../screens/bookings/HostBookingRequestsScreen';
+import { HostProfileEditorScreen } from '../screens/localBuddy/HostProfileEditorScreen';
 import { LocalBuddyApplicationScreen } from '../screens/localBuddy/LocalBuddyApplicationScreen';
 import { LocalBuddyHubScreen } from '../screens/localBuddy/LocalBuddyHubScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
@@ -51,6 +56,27 @@ export function ProfileStack() {
         component={LocalBuddyApplicationScreen}
         options={{ headerShown: false }}
       />
+      <Stack.Screen
+        name="HostProfileEditor"
+        component={HostProfileEditorScreen}
+        options={{ title: 'Public profile' }}
+      />
+      <Stack.Screen
+        name="HostBookingRequests"
+        component={HostBookingRequestsScreen}
+        options={{ title: 'Booking requests' }}
+      />
+      <Stack.Screen
+        name="BookingDetails"
+        component={BookingDetailsScreen}
+        options={{ title: 'Booking' }}
+      />
+      <Stack.Screen
+        name="SessionVerification"
+        component={SessionVerificationScreen}
+        options={{ title: 'Verification' }}
+      />
+      <Stack.Screen name="Review" component={ReviewScreen} options={{ title: 'Review' }} />
     </Stack.Navigator>
   );
 }

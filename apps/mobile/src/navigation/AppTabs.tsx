@@ -3,9 +3,11 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
 import { Platform } from 'react-native';
 
-import { BookingsScreen } from '../screens/BookingsScreen';
-import { MessagesScreen } from '../screens/MessagesScreen';
 import { colors, fontWeight, spacing } from '../theme/theme';
+import { useAuth } from '../auth/AuthContext';
+import { BookingsStack } from './BookingsStack';
+import { ConversationsStack } from './ConversationsStack';
+import { HostStack } from './HostStack';
 import { DiscoverStack } from './DiscoverStack';
 import { HomeStack } from './HomeStack';
 import { ProfileStack } from './ProfileStack';
@@ -14,6 +16,7 @@ import type { AppTabParamList } from './types';
 const Tab = createBottomTabNavigator<AppTabParamList>();
 
 const TAB_ICONS: Record<keyof AppTabParamList, keyof typeof Ionicons.glyphMap> = {
+  Host: 'grid-outline',
   Home: 'home-outline',
   Discover: 'compass-outline',
   Bookings: 'calendar-outline',
@@ -27,8 +30,14 @@ const TAB_ICONS: Record<keyof AppTabParamList, keyof typeof Ionicons.glyphMap> =
  * own layout via the shared Screen component.
  */
 export function AppTabs() {
+  const { user } = useAuth();
+  // An approved host gains a Host tab and lands there; the traveller experience
+  // is untouched, they simply have one more mode.
+  const isHost = user?.hostStatus === 'APPROVED';
+
   return (
     <Tab.Navigator
+      initialRouteName={isHost ? 'Host' : 'Home'}
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarActiveTintColor: colors.brand,
@@ -45,10 +54,11 @@ export function AppTabs() {
         ),
       })}
     >
+      {isHost ? <Tab.Screen name="Host" component={HostStack} /> : null}
       <Tab.Screen name="Home" component={HomeStack} />
       <Tab.Screen name="Discover" component={DiscoverStack} />
-      <Tab.Screen name="Bookings" component={BookingsScreen} />
-      <Tab.Screen name="Messages" component={MessagesScreen} />
+      <Tab.Screen name="Bookings" component={BookingsStack} />
+      <Tab.Screen name="Messages" component={ConversationsStack} />
       <Tab.Screen name="Profile" component={ProfileStack} />
     </Tab.Navigator>
   );

@@ -18,6 +18,8 @@ import {
   experiences,
   type NewExperienceRow,
 } from '../../modules/experiences/experiences.schema';
+import { admins } from '../../modules/administration/admin.schema';
+import { SUPER_ADMIN_SEED, seedAdmin } from '../../modules/administration/admin.seed';
 import { hostProfiles } from '../../modules/hosts/host-profile.schema';
 import { hostSpecialties } from '../../modules/hosts/host-specialty.schema';
 import { users } from '../../modules/users/users.schema';
@@ -38,9 +40,19 @@ async function main(): Promise<void> {
   }
 
   const client = postgres(url, { max: 1 });
-  const db = drizzle(client, { schema: { categories, experiences, hostProfiles, users } });
+  const db = drizzle(client, { schema: { admins, categories, experiences, hostProfiles, users } });
 
   try {
+    // --- Platform administrator ---
+    // Runs first and independently: an operator needs a way into the panel even
+    // if the demo marketplace data is never seeded.
+    const admin = await seedAdmin(db, SUPER_ADMIN_SEED);
+    console.log(
+      admin.created
+        ? `Created super admin ${admin.email} (password hashed with scrypt).`
+        : `Super admin ${admin.email} already exists — left untouched.`,
+    );
+
     // --- Categories (specialties) ---
     for (const category of CATEGORY_SEED) {
       await db

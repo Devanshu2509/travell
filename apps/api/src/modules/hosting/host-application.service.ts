@@ -8,7 +8,7 @@ import {
 import { and, asc, desc, eq, isNull } from 'drizzle-orm';
 
 import { DRIZZLE } from '../../infrastructure/database/database.constants';
-import type { Database } from '../../infrastructure/database/drizzle.provider';
+import type { Database, DbExecutor } from '../../infrastructure/database/drizzle.provider';
 import type { ApplicationFormData } from '../hosts/host-profile.prefill';
 import { HostsService } from '../hosts/hosts.service';
 import { UsersService } from '../users/users.service';
@@ -31,8 +31,24 @@ type Status = HostApplicationRow['status'];
 
 /** States in which the applicant may still edit / save the form. */
 const EDITABLE: Status[] = ['DRAFT', 'CHANGES_REQUESTED'];
-/** States a reviewer may act on. */
-const REVIEWABLE: Status[] = ['SUBMITTED', 'UNDER_REVIEW'];
+/**
+ * Stands in for "the actor is an operator" in the shared reviewable guard. It
+ * can never match a real `users.id`, so the self-review check passes for admins
+ * without that check being weakened for the user-facing reviewer path.
+ */
+const ADMIN_ACTOR = '__admin__';
+
+/**
+ * The states a reviewer may still act on.
+ *
+ * Exported because the admin layer needs to tell an operator which buttons are
+ * live, and a second copy of this list is a bug waiting to happen — it already
+ * was one: a duplicated version that wrongly included CHANGES_REQUESTED made the
+ * panel offer actions the API then refused.
+ */
+export const REVIEWABLE_STATUSES: Status[] = ['SUBMITTED', 'UNDER_REVIEW'];
+
+const REVIEWABLE = REVIEWABLE_STATUSES;
 
 interface EventInput {
   type: string;
@@ -215,21 +231,39 @@ export class HostApplicationService {
     return toReviewResponse(updated!, await this.loadEvents(id));
   }
 
+  /**
+   * Approve an application — atomically.
+   *
+   * Approving is four writes that only make sense together: the decision on the
+   * application, the event that records it, the user becoming an approved host,
+   * and their prefilled DRAFT profile. Before this was one transaction, a
+   * failure between them could leave an APPROVED application whose applicant was
+   * never marked as a host — a state no screen in the product can explain and
+   * no operator can fix from the UI.
+   *
+   * Behaviour is unchanged; only the atomicity is new.
+   */
   async approve(reviewerId: string, id: string, note?: string): Promise<ReviewApplicationResponse> {
-    const result = await this.decide(reviewerId, id, 'APPROVED', 'APPROVED', {
-      decisionReason: note ?? null,
+    return this.db.transaction(async (tx) => {
+      const result = await this.decide(
+        reviewerId,
+        id,
+        'APPROVED',
+        'APPROVED',
+        { decisionReason: note ?? null },
+        undefined,
+        tx,
+      );
+      // The application stays as an immutable historical record; the marketplace
+      // reads only the profile. Both remain idempotent.
+      await this.usersService.markAsHost(result.userId, tx);
+      await this.hostsService.ensureProfileFromApplication(
+        result.userId,
+        result.formData as ApplicationFormData,
+        tx,
+      );
+      return result;
     });
-    // Approving makes the applicant an approved host (the application stays as an
-    // immutable historical record) and prefills a DRAFT public profile once —
-    // which the host later completes and publishes to become discoverable. The
-    // marketplace reads only the profile, never the application. Idempotent; a
-    // transactional/outbox hardening is a future step.
-    await this.usersService.markAsHost(result.userId);
-    await this.hostsService.ensureProfileFromApplication(
-      result.userId,
-      result.formData as ApplicationFormData,
-    );
-    return result;
   }
 
   async reject(reviewerId: string, id: string, reason: string): Promise<ReviewApplicationResponse> {
@@ -260,30 +294,180 @@ export class HostApplicationService {
     eventType: string,
     extra: Partial<HostApplicationRow>,
     message?: string,
+    executor: DbExecutor = this.db,
   ): Promise<ReviewApplicationResponse> {
-    const row = await this.requireReviewable(reviewerId, id, REVIEWABLE);
-    const [updated] = await this.db
+    const row = await this.requireReviewable(reviewerId, id, REVIEWABLE, executor);
+    const [updated] = await executor
       .update(hostApplications)
       .set({ status: toStatus, reviewedBy: reviewerId, reviewedAt: Date.now(), ...extra })
       .where(eq(hostApplications.id, id))
       .returning();
+    await this.recordEvent(
+      id,
+      {
+        type: eventType,
+        actorType: 'ADMIN',
+        actorId: reviewerId,
+        fromStatus: row.status,
+        toStatus,
+        message: message ?? null,
+      },
+      executor,
+    );
+    return toReviewResponse(updated!, await this.loadEvents(id, executor));
+  }
+
+  /* ------------------------- admin-initiated review ------------------------- */
+
+  /**
+   * The same review workflow, performed by a platform operator.
+   *
+   * These do not re-implement any transition. Each one runs the identical
+   * `requireReviewable` state guard and the identical `decide` path as the
+   * user-facing reviewer methods; the only differences are which column records
+   * the reviewer (`*_admin_id`, foreign-keyed to `admins`) and that the
+   * self-review check is vacuous — an operator is never the applicant.
+   *
+   * Approval still routes through `approve`, so becoming a host, the profile
+   * prefill and the audit event all happen exactly once and in one place.
+   */
+  async assignByAdmin(adminId: string, id: string): Promise<ReviewApplicationResponse> {
+    const row = await this.requireReviewable(ADMIN_ACTOR, id, REVIEWABLE);
+    const [updated] = await this.db
+      .update(hostApplications)
+      .set({ assignedToAdminId: adminId })
+      .where(eq(hostApplications.id, id))
+      .returning();
     await this.recordEvent(id, {
-      type: eventType,
+      type: 'ASSIGNED',
       actorType: 'ADMIN',
-      actorId: reviewerId,
+      actorId: adminId,
       fromStatus: row.status,
-      toStatus,
-      message: message ?? null,
+      toStatus: row.status,
     });
     return toReviewResponse(updated!, await this.loadEvents(id));
+  }
+
+  async startReviewByAdmin(adminId: string, id: string): Promise<ReviewApplicationResponse> {
+    const row = await this.requireReviewable(ADMIN_ACTOR, id, ['SUBMITTED']);
+    const [updated] = await this.db
+      .update(hostApplications)
+      .set({
+        status: 'UNDER_REVIEW',
+        reviewStartedAt: Date.now(),
+        assignedToAdminId: adminId,
+      })
+      .where(eq(hostApplications.id, id))
+      .returning();
+    await this.recordEvent(id, {
+      type: 'REVIEW_STARTED',
+      actorType: 'ADMIN',
+      actorId: adminId,
+      fromStatus: row.status,
+      toStatus: 'UNDER_REVIEW',
+    });
+    return toReviewResponse(updated!, await this.loadEvents(id));
+  }
+
+  /** Operator approval. Atomic, with identical downstream effects to {@link approve}. */
+  async approveByAdmin(
+    adminId: string,
+    id: string,
+    note?: string,
+  ): Promise<ReviewApplicationResponse> {
+    return this.db.transaction(async (tx) => {
+      const result = await this.decideAsAdmin(
+        adminId,
+        id,
+        'APPROVED',
+        'APPROVED',
+        { decisionReason: note ?? null },
+        undefined,
+        tx,
+      );
+      await this.usersService.markAsHost(result.userId, tx);
+      await this.hostsService.ensureProfileFromApplication(
+        result.userId,
+        result.formData as ApplicationFormData,
+        tx,
+      );
+      return result;
+    });
+  }
+
+  async rejectByAdmin(
+    adminId: string,
+    id: string,
+    reason: string,
+  ): Promise<ReviewApplicationResponse> {
+    return this.decideAsAdmin(
+      adminId,
+      id,
+      'REJECTED',
+      'REJECTED',
+      { decisionReason: reason },
+      reason,
+    );
+  }
+
+  async requestChangesByAdmin(
+    adminId: string,
+    id: string,
+    comment: string,
+  ): Promise<ReviewApplicationResponse> {
+    return this.decideAsAdmin(
+      adminId,
+      id,
+      'CHANGES_REQUESTED',
+      'CHANGES_REQUESTED',
+      { reviewComment: comment },
+      comment,
+    );
+  }
+
+  /** `decide`, writing the operator into the admin reviewer column. */
+  private async decideAsAdmin(
+    adminId: string,
+    id: string,
+    toStatus: Status,
+    eventType: string,
+    extra: Partial<HostApplicationRow>,
+    message?: string,
+    executor: DbExecutor = this.db,
+  ): Promise<ReviewApplicationResponse> {
+    const row = await this.requireReviewable(ADMIN_ACTOR, id, REVIEWABLE, executor);
+    const [updated] = await executor
+      .update(hostApplications)
+      .set({
+        status: toStatus,
+        reviewedByAdminId: adminId,
+        reviewedAt: Date.now(),
+        ...extra,
+      })
+      .where(eq(hostApplications.id, id))
+      .returning();
+    await this.recordEvent(
+      id,
+      {
+        type: eventType,
+        actorType: 'ADMIN',
+        actorId: adminId,
+        fromStatus: row.status,
+        toStatus,
+        message: message ?? null,
+      },
+      executor,
+    );
+    return toReviewResponse(updated!, await this.loadEvents(id, executor));
   }
 
   private async requireReviewable(
     reviewerId: string,
     id: string,
     from: Status[],
+    executor: DbExecutor = this.db,
   ): Promise<HostApplicationRow> {
-    const row = await this.requireById(id);
+    const row = await this.requireById(id, executor);
     if (row.userId === reviewerId) {
       throw new ForbiddenException({
         code: 'SELF_REVIEW_FORBIDDEN',
@@ -319,8 +503,11 @@ export class HostApplicationService {
     return row;
   }
 
-  private async requireById(id: string): Promise<HostApplicationRow> {
-    const [row] = await this.db
+  private async requireById(
+    id: string,
+    executor: DbExecutor = this.db,
+  ): Promise<HostApplicationRow> {
+    const [row] = await executor
       .select()
       .from(hostApplications)
       .where(and(eq(hostApplications.id, id), isNull(hostApplications.deletedAt)))
@@ -334,15 +521,21 @@ export class HostApplicationService {
     return row;
   }
 
-  private async loadEvents(applicationId: string) {
-    return this.db
+  private async loadEvents(applicationId: string, executor: DbExecutor = this.db) {
+    // Reads the events written moments ago inside the same transaction, so the
+    // response reflects the decision rather than the state before it.
+    return executor
       .select()
       .from(hostApplicationEvents)
       .where(eq(hostApplicationEvents.applicationId, applicationId))
       .orderBy(asc(hostApplicationEvents.createdAt));
   }
 
-  private async recordEvent(applicationId: string, event: EventInput): Promise<void> {
-    await this.db.insert(hostApplicationEvents).values({ applicationId, ...event });
+  private async recordEvent(
+    applicationId: string,
+    event: EventInput,
+    executor: DbExecutor = this.db,
+  ): Promise<void> {
+    await executor.insert(hostApplicationEvents).values({ applicationId, ...event });
   }
 }

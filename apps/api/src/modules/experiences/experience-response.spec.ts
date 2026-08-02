@@ -31,6 +31,7 @@ const experience: ExperienceRow = {
   maxParticipants: 8,
   status: 'PUBLISHED',
   featured: true,
+  sortOrder: 0,
   fullDescription: 'A long, evocative description.',
   meetingPoint: 'Chandni Chowk Metro Gate 2',
   whatsIncluded: ['Guide', 'Tastings'],
@@ -40,6 +41,7 @@ const experience: ExperienceRow = {
   galleryImages: ['https://example.com/1.jpg', 'https://example.com/2.jpg'],
   createdAt: 1_700_000_000_000,
   updatedAt: 1_700_000_000_000,
+  deletedAt: null,
 };
 
 describe('experience response mappers', () => {

@@ -11,7 +11,11 @@ import {
   OTP_RESEND_COOLDOWN_SECONDS,
   OTP_TTL_SECONDS,
 } from './otp.constants';
-import { generateOtpCode, hashOtpCode, verifyOtpCode } from './otp.util';
+import {
+  generateOtpCode,
+  hashOtpCode,
+  verifyOtpCode,
+} from '../../../common/crypto/secret-code.util';
 import { OTP_SENDER, type OtpChannel, type OtpSender } from './otp-sender';
 
 /**

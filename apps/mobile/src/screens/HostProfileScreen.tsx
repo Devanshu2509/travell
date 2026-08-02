@@ -1,12 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
-import type { RouteProp } from '@react-navigation/native';
+import type { NavigationProp, RouteProp } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError } from '../api/client';
 import { hostsApi } from '../api/hosts';
-import type { HostProfile } from '../api/types';
+import { reviewsApi } from '../api/reviews';
+import type { HostProfile, HostReviews } from '../api/types';
 import { Avatar } from '../components/Avatar';
 import { BackButton } from '../components/BackButton';
 import { Badge } from '../components/Badge';
@@ -14,14 +16,20 @@ import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { EmptyState } from '../components/EmptyState';
 import { ExperienceRow } from '../components/ExperienceCard';
+import { ReviewCard } from '../components/ReviewCard';
+import { StarRating } from '../components/StarRating';
 import { LoadingState } from '../components/LoadingState';
 import { Section } from '../components/Section';
 import { formatPrice } from '../lib/format';
 import { colors, iconSize, radius, shadows, spacing, typography } from '../theme/theme';
 
 // Decoupled from a specific stack so the same screen works in both the Home and
-// Discover stacks (both register `HostProfile: { id: string }`).
+// Discover stacks (both register `HostProfile` and `BookingRequest`).
 type Props = { route: RouteProp<{ HostProfile: { id: string } }, 'HostProfile'> };
+
+type BookingNavigation = NavigationProp<{
+  BookingRequest: { hostId: string; hostName: string };
+}>;
 
 const BAR_BASE_HEIGHT = 84;
 
@@ -39,8 +47,10 @@ function PillRow({ items, tone }: { items: string[]; tone: 'brand' | 'neutral' }
 export function HostProfileScreen({ route }: Props) {
   const { id } = route.params;
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation<BookingNavigation>();
 
   const [host, setHost] = useState<HostProfile | null>(null);
+  const [reviews, setReviews] = useState<HostReviews | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,7 +58,13 @@ export function HostProfileScreen({ route }: Props) {
     setError(null);
     setLoading(true);
     try {
-      setHost(await hostsApi.getById(id));
+      const [profile, hostReviews] = await Promise.all([
+        hostsApi.getById(id),
+        // Reputation lives in the Trust domain, so it is fetched alongside.
+        reviewsApi.listForHost(id).catch(() => null),
+      ]);
+      setHost(profile);
+      setReviews(hostReviews);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'We couldn’t load this host.');
     } finally {
@@ -60,8 +76,10 @@ export function HostProfileScreen({ route }: Props) {
     void load();
   }, [load]);
 
-  const onBook = () =>
-    Alert.alert('Coming soon', 'Booking will be available in the next milestone.');
+  const onBook = () => {
+    if (!host) return;
+    navigation.navigate('BookingRequest', { hostId: host.id, hostName: host.displayName });
+  };
 
   const backButton = <BackButton style={[styles.floatingBack, { top: insets.top + spacing.sm }]} />;
 
@@ -171,13 +189,41 @@ export function HostProfileScreen({ route }: Props) {
             </Section>
           ) : null}
 
-          {/* Reviews placeholder */}
+          {/* Reputation, computed from this host's visible reviews */}
           <Section title="Reviews">
-            <Card style={styles.placeholder}>
-              <Text style={styles.placeholderText}>
-                Reviews will appear here once travellers start rating this host.
-              </Text>
-            </Card>
+            {reviews && reviews.summary.totalReviews > 0 ? (
+              <>
+                <Card style={styles.reputation}>
+                  <View style={styles.reputationRow}>
+                    <Text style={styles.reputationScore}>
+                      {reviews.summary.averageRating?.toFixed(1)}
+                    </Text>
+                    <View style={styles.reputationMeta}>
+                      <StarRating
+                        value={Math.round(reviews.summary.averageRating ?? 0)}
+                        size="sm"
+                      />
+                      <Text style={styles.reputationCount}>
+                        {reviews.summary.totalReviews} review
+                        {reviews.summary.totalReviews === 1 ? '' : 's'}
+                        {reviews.summary.recommendationPercentage !== null
+                          ? ` · ${reviews.summary.recommendationPercentage}% would book again`
+                          : ''}
+                      </Text>
+                    </View>
+                  </View>
+                </Card>
+                {reviews.reviews.map((review) => (
+                  <ReviewCard key={review.id} review={review} />
+                ))}
+              </>
+            ) : (
+              <Card style={styles.placeholder}>
+                <Text style={styles.placeholderText}>
+                  No reviews yet — be the first to book this host.
+                </Text>
+              </Card>
+            )}
           </Section>
 
           {/* Pricing placeholder */}
@@ -242,6 +288,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceAlt,
   },
   placeholder: { backgroundColor: colors.surfaceAlt },
+  reputation: { marginBottom: spacing.md },
+  reputationRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
+  reputationScore: { ...typography.h1, color: colors.text },
+  reputationMeta: { flex: 1, gap: spacing.xs },
+  reputationCount: { ...typography.caption, color: colors.muted },
   placeholderText: { ...typography.subhead, color: colors.textSecondary },
   floatingBack: { position: 'absolute', left: spacing.lg, zIndex: 10 },
   bar: {

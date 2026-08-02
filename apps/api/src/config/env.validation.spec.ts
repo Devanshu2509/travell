@@ -4,6 +4,7 @@ describe('validateEnv', () => {
   const base = {
     DATABASE_URL: 'postgres://user:pass@localhost:5432/travell',
     JWT_ACCESS_SECRET: 'test-access-secret-at-least-16',
+    ADMIN_JWT_ACCESS_SECRET: 'test-admin-secret-at-least-16',
     OTP_HASH_SECRET: 'test-otp-secret-at-least-16-chars',
   };
 
@@ -37,5 +38,22 @@ describe('validateEnv', () => {
 
   it('rejects an unknown NODE_ENV', () => {
     expect(() => validateEnv({ ...base, NODE_ENV: 'staging' })).toThrow();
+  });
+
+  it('requires an admin JWT secret', () => {
+    const { ADMIN_JWT_ACCESS_SECRET: _omitted, ...withoutAdminSecret } = base;
+    expect(() => validateEnv(withoutAdminSecret)).toThrow(/ADMIN_JWT_ACCESS_SECRET/);
+  });
+
+  it('refuses to share one secret between admin and marketplace tokens', () => {
+    expect(() => validateEnv({ ...base, ADMIN_JWT_ACCESS_SECRET: base.JWT_ACCESS_SECRET })).toThrow(
+      /must differ/,
+    );
+  });
+
+  it('defaults the admin token lifetimes', () => {
+    const env = validateEnv({ ...base });
+    expect(env.ADMIN_JWT_ACCESS_TTL_SECONDS).toBe(900);
+    expect(env.ADMIN_JWT_REFRESH_TTL_DAYS).toBe(7);
   });
 });

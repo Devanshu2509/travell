@@ -5,8 +5,9 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '../../api/client';
+import { hostProfileApi } from '../../api/hostProfile';
 import { localBuddyApi } from '../../api/localBuddy';
-import type { HostApplication, HostApplicationStatus } from '../../api/types';
+import type { HostApplication, HostApplicationStatus, MyHostProfile } from '../../api/types';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
@@ -58,7 +59,7 @@ const STATUS_META: Record<
     tone: 'success',
     icon: 'checkmark-circle-outline',
     title: 'You’re approved! 🎉',
-    body: 'Welcome aboard — you’re now a Local Buddy. Hosting tools are coming soon.',
+    body: 'Welcome aboard — set up your public profile so travellers can find you.',
   },
   REJECTED: {
     label: 'Not approved',
@@ -140,12 +141,52 @@ function Timeline({ application }: { application: HostApplication }) {
   );
 }
 
+/**
+ * The approved host's next step: complete and publish their public profile.
+ * This is what turns an approval into marketplace visibility.
+ */
+function PublicProfileCard({
+  profile,
+  onManage,
+}: {
+  profile: MyHostProfile;
+  onManage: () => void;
+}) {
+  const published = profile.status === 'PUBLISHED';
+  return (
+    <Section title="Your public profile">
+      <Card style={styles.card}>
+        <Badge label={published ? 'Published' : 'Draft'} tone={published ? 'success' : 'neutral'} />
+        <Text style={styles.statusTitle}>
+          {published ? 'Live in the marketplace' : 'Not visible yet'}
+        </Text>
+        <Text style={styles.statusBody}>
+          {published
+            ? 'Travellers can discover your profile. You can keep editing it any time.'
+            : 'Finish your profile and publish it so travellers can find you.'}
+        </Text>
+        <Button
+          title={published ? 'Edit profile' : 'Complete & publish'}
+          onPress={onManage}
+          style={styles.cardCta}
+        />
+      </Card>
+    </Section>
+  );
+}
+
 function DashboardView({
   application,
+  hostProfile,
   onContinue,
+  onManageProfile,
+  onViewRequests,
 }: {
   application: HostApplication;
+  hostProfile: MyHostProfile | null;
   onContinue: () => void;
+  onManageProfile: () => void;
+  onViewRequests: () => void;
 }) {
   const status = application.status as Exclude<HostApplicationStatus, 'NOT_STARTED'>;
   const meta = STATUS_META[status];
@@ -183,6 +224,21 @@ function DashboardView({
         ) : null}
       </Card>
 
+      {hostProfile ? (
+        <>
+          <PublicProfileCard profile={hostProfile} onManage={onManageProfile} />
+          <Section title="Booking requests">
+            <Card style={styles.card}>
+              <Text style={styles.statusBody}>
+                Travellers can request you once your profile is published. Review and respond to
+                them here.
+              </Text>
+              <Button title="View requests" onPress={onViewRequests} style={styles.cardCta} />
+            </Card>
+          </Section>
+        </>
+      ) : null}
+
       <Timeline application={application} />
     </>
   );
@@ -190,6 +246,7 @@ function DashboardView({
 
 export function LocalBuddyHubScreen({ navigation }: Props) {
   const [application, setApplication] = useState<HostApplication | null>(null);
+  const [hostProfile, setHostProfile] = useState<MyHostProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
@@ -197,7 +254,13 @@ export function LocalBuddyHubScreen({ navigation }: Props) {
   const load = useCallback(async () => {
     setError(null);
     try {
-      setApplication(await localBuddyApi.getApplication());
+      const next = await localBuddyApi.getApplication();
+      setApplication(next);
+      // Only an approved host has a profile; ignore failures so the application
+      // view still renders if the profile read is unavailable.
+      setHostProfile(
+        next.status === 'APPROVED' ? await hostProfileApi.getMine().catch(() => null) : null,
+      );
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not load. Please try again.');
     } finally {
@@ -250,7 +313,10 @@ export function LocalBuddyHubScreen({ navigation }: Props) {
       ) : (
         <DashboardView
           application={application}
+          hostProfile={hostProfile}
           onContinue={() => navigation.navigate('LocalBuddyApplication')}
+          onManageProfile={() => navigation.navigate('HostProfileEditor')}
+          onViewRequests={() => navigation.navigate('HostBookingRequests')}
         />
       )}
     </Screen>

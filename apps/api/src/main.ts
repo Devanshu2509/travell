@@ -3,6 +3,7 @@ import { Logger } from 'nestjs-pino';
 
 import { AppModule } from './app.module';
 import { AppConfigService } from './config/app-config.service';
+import { DOCS_PATH, setupSwagger } from './infrastructure/openapi/swagger';
 
 /**
  * Application entry point.
@@ -20,9 +21,30 @@ async function bootstrap(): Promise<void> {
   app.setGlobalPrefix('api/v1', { exclude: ['health'] });
 
   const config = app.get(AppConfigService);
+
+  // The admin panel is a separate origin, so it needs an explicit grant. An
+  // allowlist rather than `*`: these endpoints carry bearer tokens, and any
+  // origin being able to call them is not something to enable by default.
+  if (config.corsOrigins.length > 0) {
+    app.enableCors({
+      origin: config.corsOrigins,
+      methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
+    });
+  }
+
+  // Registered after the global prefix so documented paths match real ones,
+  // and before listen so the page is up the moment the port is.
+  const docsEnabled = setupSwagger(app, config);
+
   await app.listen(config.port);
 
   app.get(Logger).log(`Travell API listening on port ${config.port}`, 'Bootstrap');
+  if (docsEnabled) {
+    app
+      .get(Logger)
+      .log(`API reference at http://localhost:${config.port}/${DOCS_PATH}`, 'Bootstrap');
+  }
 }
 
 void bootstrap();

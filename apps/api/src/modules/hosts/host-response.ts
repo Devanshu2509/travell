@@ -1,4 +1,5 @@
 import type { CategoryResponse, ExperienceResponse } from '../experiences/experience-response';
+import type { ProfileCompleteness } from './host-profile-completeness';
 import type { HostProfileRow } from './host-profile.schema';
 
 /** Host card shape for the Home rails and Discover list (the host is the hero). */
@@ -24,6 +25,26 @@ export interface HostProfileResponse extends HostSummaryResponse {
   galleryImages: string[];
   /** Portfolio: example experiences this host has run (not bookable products). */
   exampleExperiences: ExperienceResponse[];
+}
+
+/**
+ * The host's own view of their profile (the editor). Unlike the public shapes
+ * this exposes lifecycle state — `status` plus whether it is publishable and
+ * what is still missing — so the editor can guide the host to publish without a
+ * second round-trip.
+ */
+export interface MyHostProfileResponse extends HostSummaryResponse {
+  bio: string | null;
+  cities: string[];
+  galleryImages: string[];
+  socials: Record<string, unknown> | null;
+  yearsOfExperience: number | null;
+  meetingPointNotes: string | null;
+  status: HostProfileRow['status'];
+  /** Whether the profile may go live right now. */
+  canPublish: boolean;
+  /** Set-up progress and the checklist behind it — one server-owned answer. */
+  completeness: ProfileCompleteness;
 }
 
 /** The Home feed — host-first rails plus the specialty chips. */
@@ -75,5 +96,24 @@ export function toHostProfileResponse(
     cities: row.cities ?? [],
     galleryImages: row.galleryImages ?? [],
     exampleExperiences,
+  };
+}
+
+export function toMyHostProfileResponse(
+  row: HostProfileRow,
+  specialties: CategoryResponse[],
+  completeness: ProfileCompleteness,
+): MyHostProfileResponse {
+  return {
+    ...toHostSummaryResponse(row, specialties),
+    bio: row.bio,
+    cities: row.cities ?? [],
+    galleryImages: row.galleryImages ?? [],
+    socials: (row.socials ?? null) as Record<string, unknown> | null,
+    yearsOfExperience: row.yearsOfExperience,
+    meetingPointNotes: row.meetingPointNotes,
+    status: row.status,
+    canPublish: completeness.complete,
+    completeness,
   };
 }

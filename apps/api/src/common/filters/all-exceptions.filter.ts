@@ -59,6 +59,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
         } else {
           message = exception.message;
         }
+        // Domain exceptions may attach structured, client-safe details of their
+        // own (e.g. the per-field reasons a profile can't be published yet).
+        if (body.details !== undefined) {
+          details = body.details;
+        }
       } else {
         message = exception.message;
       }

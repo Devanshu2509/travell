@@ -66,6 +66,8 @@ export const experiences = pgTable(
     status: experienceStatusEnum('status').notNull().default('DRAFT'),
     // Marks the curated "Featured" rail on Home. Minimal flag — not a ranking system.
     featured: boolean('featured').notNull().default(false),
+    /** The host's chosen order within their own portfolio. */
+    sortOrder: integer('sort_order').notNull().default(0),
 
     // --- Detail-page fields (read-only; only rendered on Experience Details) ---
     fullDescription: text('full_description'),
@@ -83,6 +85,8 @@ export const experiences = pgTable(
       .notNull()
       .$defaultFn(() => Date.now())
       .$onUpdateFn(() => Date.now()),
+    /** Soft delete — a removed example stays out of every read but survives audit. */
+    deletedAt: bigint('deleted_at', { mode: 'number' }),
   },
   (table) => [
     index('experiences_status_idx').on(table.status),

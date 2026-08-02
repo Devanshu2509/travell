@@ -72,6 +72,10 @@ export const hostProfiles = pgTable(
     trending: boolean('trending').notNull().default(false),
     status: hostProfileStatusEnum('status').notNull().default('DRAFT'),
     socials: jsonb('socials'),
+    /** How long they have been showing people around — shown as social proof. */
+    yearsOfExperience: integer('years_of_experience'),
+    /** Where they usually meet travellers; carried into booking requests. */
+    meetingPointNotes: text('meeting_point_notes'),
 
     createdAt: bigint('created_at', { mode: 'number' })
       .notNull()
@@ -88,5 +92,37 @@ export const hostProfiles = pgTable(
   ],
 );
 
+/**
+ * Publication-lifecycle events for a host profile.
+ *
+ * Every other domain persists its transitions to a `*_events` table; host
+ * profiles only emitted them in-process, which meant "this host went live at
+ * 14:05" existed for exactly as long as the process did. The audit trail needs
+ * it on disk, so this follows the same shape as `booking_events` and friends.
+ */
+export const hostProfileEvents = pgTable(
+  'host_profile_events',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    hostProfileId: uuid('host_profile_id')
+      .notNull()
+      .references(() => hostProfiles.id),
+    type: text('type').notNull(), // UPDATED | PUBLISHED | PAUSED | UNPUBLISHED
+    actorType: text('actor_type').notNull(), // HOST | ADMIN | SYSTEM
+    actorId: uuid('actor_id'),
+    fromStatus: text('from_status'),
+    toStatus: text('to_status'),
+    message: text('message'),
+    metadata: jsonb('metadata'),
+    createdAt: bigint('created_at', { mode: 'number' })
+      .notNull()
+      .$defaultFn(() => Date.now()),
+  },
+  (table) => [index('host_profile_events_profile_idx').on(table.hostProfileId, table.createdAt)],
+);
+
 export type HostProfileRow = typeof hostProfiles.$inferSelect;
 export type NewHostProfileRow = typeof hostProfiles.$inferInsert;
+export type HostProfileEventRow = typeof hostProfileEvents.$inferSelect;

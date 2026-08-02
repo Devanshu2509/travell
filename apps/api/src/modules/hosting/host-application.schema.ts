@@ -1,6 +1,7 @@
 import { bigint, index, integer, jsonb, pgEnum, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 import { v7 as uuidv7 } from 'uuid';
 
+import { admins } from '../administration/admin.schema';
 import { users } from '../users/users.schema';
 
 /**
@@ -50,6 +51,17 @@ export const hostApplications = pgTable(
     reviewedAt: bigint('reviewed_at', { mode: 'number' }),
     reviewedBy: uuid('reviewed_by').references(() => users.id),
     assignedTo: uuid('assigned_to').references(() => users.id),
+    /**
+     * Reviewer identity for the admin panel.
+     *
+     * Separate columns rather than repointing the originals: reviewing used to
+     * be a user action and those rows are real history. An operator is a
+     * different kind of principal living in a different table, so it gets its
+     * own foreign key and the database keeps guaranteeing both point at
+     * something that exists.
+     */
+    reviewedByAdminId: uuid('reviewed_by_admin_id').references(() => admins.id),
+    assignedToAdminId: uuid('assigned_to_admin_id').references(() => admins.id),
     // Shown to the applicant when changes are requested.
     reviewComment: text('review_comment'),
     // Reason attached to an approve/reject decision.

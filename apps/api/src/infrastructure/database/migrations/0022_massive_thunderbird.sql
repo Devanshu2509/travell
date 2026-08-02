@@ -1,0 +1,4 @@
+ALTER TABLE "host_applications" ADD COLUMN "reviewed_by_admin_id" uuid;--> statement-breakpoint
+ALTER TABLE "host_applications" ADD COLUMN "assigned_to_admin_id" uuid;--> statement-breakpoint
+ALTER TABLE "host_applications" ADD CONSTRAINT "host_applications_reviewed_by_admin_id_admins_id_fk" FOREIGN KEY ("reviewed_by_admin_id") REFERENCES "public"."admins"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "host_applications" ADD CONSTRAINT "host_applications_assigned_to_admin_id_admins_id_fk" FOREIGN KEY ("assigned_to_admin_id") REFERENCES "public"."admins"("id") ON DELETE no action ON UPDATE no action;

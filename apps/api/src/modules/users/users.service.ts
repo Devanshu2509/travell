@@ -1,8 +1,8 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 
 import { DRIZZLE } from '../../infrastructure/database/database.constants';
-import type { Database } from '../../infrastructure/database/drizzle.provider';
+import type { Database, DbExecutor } from '../../infrastructure/database/drizzle.provider';
 import { canAcceptGuidelines, stateAfterProfile } from './onboarding';
 import { type NewUserRow, type UserRow, users } from './users.schema';
 
@@ -34,6 +34,15 @@ export class UsersService {
       .where(and(eq(users.id, id), isNull(users.deletedAt)))
       .limit(1);
     return row ?? null;
+  }
+
+  /** Batch lookup keyed by id — lets other domains resolve people without an N+1. */
+  async findManyByIds(ids: string[]): Promise<Map<string, UserRow>> {
+    if (ids.length === 0) {
+      return new Map();
+    }
+    const rows = await this.db.select().from(users).where(inArray(users.id, ids));
+    return new Map(rows.map((row) => [row.id, row]));
   }
 
   async findByContact(channel: ContactChannel, identifier: string): Promise<UserRow | null> {
@@ -140,8 +149,8 @@ export class UsersService {
   }
 
   /** Mark the user as an approved host. Idempotent. */
-  async markAsHost(id: string): Promise<UserRow> {
-    const [row] = await this.db
+  async markAsHost(id: string, executor: DbExecutor = this.db): Promise<UserRow> {
+    const [row] = await executor
       .update(users)
       .set({ hostStatus: 'APPROVED' })
       .where(eq(users.id, id))
