@@ -15,17 +15,23 @@ import {
 } from '../../hosting/host-application.service';
 import { users } from '../../users/users.schema';
 import { admins } from '../admin.schema';
+import { runBulk, type BulkOutcome } from './bulk';
 import {
   MAX_EXPORT_ROWS,
   csvFilename,
   offsetOf,
+  referenceFrom,
   searchAcross,
   toCsv,
+  toEpoch,
+  toIso,
   toMeta,
   type CsvColumn,
   type ListQuery,
   type PagedResult,
 } from './list-query';
+
+export type { BulkOutcome };
 
 /* ------------------------------ read models ------------------------------- */
 
@@ -120,11 +126,6 @@ export interface HostApplicationFilters {
   submittedTo?: string;
   updatedFrom?: string;
   updatedTo?: string;
-}
-
-export interface BulkOutcome {
-  succeeded: string[];
-  failed: { id: string; reason: string }[];
 }
 
 /** Columns an operator may sort by, mapped to real columns. */
@@ -305,32 +306,9 @@ export class AdminHostApplicationsService {
 
   /* --------------------------------- bulk ---------------------------------- */
 
-  /**
-   * Runs one action per id, sequentially and independently.
-   *
-   * Each call is its own transaction inside the domain service, so one
-   * application failing its state guard leaves every other one committed. The
-   * batch is deliberately *not* wrapped: an operator approving 40 applications
-   * expects the 39 valid ones to go through, not to lose all of them because the
-   * fortieth was already rejected by a colleague a minute earlier.
-   *
-   * Sequential rather than parallel because these writes touch shared rows
-   * (`users`, `host_profiles`) and a burst of concurrent transactions would
-   * trade a clear per-record failure for an opaque deadlock.
-   */
-  async runBulk(ids: string[], action: (id: string) => Promise<unknown>): Promise<BulkOutcome> {
-    const outcome: BulkOutcome = { succeeded: [], failed: [] };
-
-    for (const id of ids) {
-      try {
-        await action(id);
-        outcome.succeeded.push(id);
-      } catch (error) {
-        outcome.failed.push({ id, reason: describeFailure(error) });
-      }
-    }
-
-    return outcome;
+  /** Partial-success semantics live in {@link runBulk}, shared by every module. */
+  runBulk(ids: string[], action: (id: string) => Promise<unknown>): Promise<BulkOutcome> {
+    return runBulk(ids, action);
   }
 
   /* -------------------------------- internals ------------------------------- */
@@ -464,7 +442,7 @@ interface JoinedRow {
 function toListItem(row: JoinedRow): HostApplicationListItem {
   return {
     id: row.application.id,
-    reference: referenceFor(row.application.id),
+    reference: referenceFrom('APP', row.application.id),
     applicant: {
       userId: row.applicant.id,
       name: row.applicant.fullName,
@@ -487,28 +465,6 @@ function toListItem(row: JoinedRow): HostApplicationListItem {
     updatedAt: toIso(row.application.updatedAt)!,
     resubmissionCount: row.application.resubmissionCount,
   };
-}
-
-/**
- * A short, human-quotable handle for an application.
- *
- * Applications predate the `TRV-` reference sequences and have no stored
- * reference column; deriving one from the uuid gives operators something to read
- * over the phone without a migration or a second source of truth.
- */
-function referenceFor(id: string): string {
-  return `APP-${id.slice(0, 8).toUpperCase()}`;
-}
-
-function toIso(value: number | null): string | null {
-  return value === null ? null : new Date(value).toISOString();
-}
-
-/** `2026-08-02` → epoch ms. `endOfDay` pushes to the last millisecond. */
-function toEpoch(value: string | undefined, endOfDay = false): number | null {
-  if (!value) return null;
-  const date = new Date(`${value}T${endOfDay ? '23:59:59.999' : '00:00:00.000'}Z`);
-  return Number.isNaN(date.getTime()) ? null : date.getTime();
 }
 
 function readDocuments(formData: Record<string, Record<string, unknown>>): ApplicationDocument[] {
@@ -557,12 +513,4 @@ function availableActions(application: HostApplicationRow): ApplicationAction[] 
   if (application.status === 'SUBMITTED') actions.push('START_REVIEW');
   actions.push('APPROVE', 'REJECT', 'REQUEST_CHANGES');
   return actions;
-}
-
-/** A per-record failure reason an operator can act on, never a stack trace. */
-function describeFailure(error: unknown): string {
-  const response = (error as { response?: { message?: string; code?: string } })?.response;
-  if (response?.message) return response.message;
-  if (error instanceof Error && error.message) return error.message;
-  return 'The action could not be completed.';
 }

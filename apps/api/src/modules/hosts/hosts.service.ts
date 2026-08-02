@@ -15,6 +15,7 @@ import { UsersService } from '../users/users.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 
 import {
+  HOST_PROFILE_CREATED,
   HOST_PROFILE_PAUSED,
   HOST_PROFILE_PUBLISHED,
   HOST_PROFILE_UNPUBLISHED,
@@ -56,8 +57,20 @@ interface CategoryIndex {
   order: Map<string, number>;
 }
 
+/** Who did it, from what, and why — the audit metadata on a profile event. */
+interface ProfileEventOptions {
+  actorId: string;
+  fromStatus?: HostProfileRow['status'];
+  actorType?: 'HOST' | 'ADMIN' | 'SYSTEM';
+  /** The operator's note. Kept because "why was this host paused?" is the question. */
+  message?: string | null;
+  /** Joins a caller's transaction. Only {@link recordProfileEvent} honours it. */
+  executor?: DbExecutor;
+}
+
 /** Domain event name → the type written to `host_profile_events`. */
 const PROFILE_EVENT_TYPES: Record<string, string> = {
+  [HOST_PROFILE_CREATED]: 'CREATED',
   [HOST_PROFILE_UPDATED]: 'UPDATED',
   [HOST_PROFILE_PUBLISHED]: 'PUBLISHED',
   [HOST_PROFILE_PAUSED]: 'PAUSED',
@@ -222,6 +235,18 @@ export class HostsService {
         await executor.insert(hostSpecialties).values(links);
       }
     }
+
+    // "This host profile came into existence, and it came from an approval."
+    // Recorded on the caller's executor so the profile and the record of its
+    // creation commit or roll back together. Written as SYSTEM because approval
+    // creates the profile; the operator's own decision is already recorded
+    // against the application.
+    await this.recordProfileEvent(HOST_PROFILE_CREATED, profile!, {
+      actorId: userId,
+      actorType: 'SYSTEM',
+      message: 'Draft profile created from an approved host application.',
+      executor,
+    });
   }
 
   // ---------------- Owner (the host editing their own profile) ----------------
@@ -287,7 +312,7 @@ export class HostsService {
       .returning();
 
     await this.replaceSpecialties(existing.id, data.specialties);
-    await this.emitProfileEvent(HOST_PROFILE_UPDATED, row!, userId);
+    await this.emitProfileEvent(HOST_PROFILE_UPDATED, row!, { actorId: userId });
     return this.toOwnerResponse(row!);
   }
 
@@ -345,7 +370,7 @@ export class HostsService {
       await this.replaceSpecialties(row.id, dto.specialties);
     }
 
-    await this.emitProfileEvent(HOST_PROFILE_UPDATED, row, userId);
+    await this.emitProfileEvent(HOST_PROFILE_UPDATED, row, { actorId: userId });
     return this.toOwnerResponse(row);
   }
 
@@ -379,7 +404,10 @@ export class HostsService {
     }
 
     const updated = await this.setStatus(row, 'PUBLISHED');
-    await this.emitProfileEvent(HOST_PROFILE_PUBLISHED, updated, userId, row.status);
+    await this.emitProfileEvent(HOST_PROFILE_PUBLISHED, updated, {
+      actorId: userId,
+      fromStatus: row.status,
+    });
     return this.toOwnerResponse(updated);
   }
 
@@ -397,7 +425,10 @@ export class HostsService {
     this.assertTransition(row, 'PAUSED');
 
     const updated = await this.setStatus(row, 'PAUSED');
-    await this.emitProfileEvent(HOST_PROFILE_PAUSED, updated, userId, row.status);
+    await this.emitProfileEvent(HOST_PROFILE_PAUSED, updated, {
+      actorId: userId,
+      fromStatus: row.status,
+    });
     return this.toOwnerResponse(updated);
   }
 
@@ -417,7 +448,10 @@ export class HostsService {
     this.assertTransition(row, 'DRAFT');
 
     const updated = await this.setStatus(row, 'DRAFT');
-    await this.emitProfileEvent(HOST_PROFILE_UNPUBLISHED, updated, userId, row.status);
+    await this.emitProfileEvent(HOST_PROFILE_UNPUBLISHED, updated, {
+      actorId: userId,
+      fromStatus: row.status,
+    });
     return this.toOwnerResponse(updated);
   }
 
@@ -439,6 +473,7 @@ export class HostsService {
   async pauseProfileAsAdmin(
     hostProfileId: string,
     adminId: string,
+    reason?: string,
   ): Promise<MyHostProfileResponse> {
     const row = await this.requireProfile(hostProfileId);
 
@@ -448,7 +483,12 @@ export class HostsService {
     this.assertTransition(row, 'PAUSED');
 
     const updated = await this.setStatus(row, 'PAUSED');
-    await this.emitProfileEvent(HOST_PROFILE_PAUSED, updated, adminId, row.status, 'ADMIN');
+    await this.emitProfileEvent(HOST_PROFILE_PAUSED, updated, {
+      actorId: adminId,
+      fromStatus: row.status,
+      actorType: 'ADMIN',
+      message: reason ?? null,
+    });
     return this.toOwnerResponse(updated);
   }
 
@@ -463,6 +503,7 @@ export class HostsService {
   async resumeProfileAsAdmin(
     hostProfileId: string,
     adminId: string,
+    reason?: string,
   ): Promise<MyHostProfileResponse> {
     const row = await this.requireProfile(hostProfileId);
 
@@ -481,7 +522,12 @@ export class HostsService {
     }
 
     const updated = await this.setStatus(row, 'PUBLISHED');
-    await this.emitProfileEvent(HOST_PROFILE_PUBLISHED, updated, adminId, row.status, 'ADMIN');
+    await this.emitProfileEvent(HOST_PROFILE_PUBLISHED, updated, {
+      actorId: adminId,
+      fromStatus: row.status,
+      actorType: 'ADMIN',
+      message: reason ?? null,
+    });
     return this.toOwnerResponse(updated);
   }
 
@@ -489,6 +535,7 @@ export class HostsService {
   async unpublishProfileAsAdmin(
     hostProfileId: string,
     adminId: string,
+    reason?: string,
   ): Promise<MyHostProfileResponse> {
     const row = await this.requireProfile(hostProfileId);
 
@@ -498,12 +545,22 @@ export class HostsService {
     this.assertTransition(row, 'DRAFT');
 
     const updated = await this.setStatus(row, 'DRAFT');
-    await this.emitProfileEvent(HOST_PROFILE_UNPUBLISHED, updated, adminId, row.status, 'ADMIN');
+    await this.emitProfileEvent(HOST_PROFILE_UNPUBLISHED, updated, {
+      actorId: adminId,
+      fromStatus: row.status,
+      actorType: 'ADMIN',
+      message: reason ?? null,
+    });
     return this.toOwnerResponse(updated);
   }
 
-  /** A profile by its own id, or 404. The admin equivalent of `requireOwnProfile`. */
-  private async requireProfile(hostProfileId: string): Promise<HostProfileRow> {
+  /**
+   * A profile by its own id, or 404. The admin equivalent of `requireOwnProfile`.
+   *
+   * Public so the Administration layer can resolve a host with the domain's own
+   * error code and message instead of writing a second "host profile not found".
+   */
+  async requireProfile(hostProfileId: string): Promise<HostProfileRow> {
     const row = await this.findProfileById(hostProfileId);
     if (!row) {
       throw new NotFoundException({ code: 'HOST_NOT_FOUND', message: 'Host profile not found.' });
@@ -545,32 +602,53 @@ export class HostsService {
   }
 
   /**
+   * Writes the transition to `host_profile_events`.
+   *
+   * Takes an executor so it can join a caller's transaction: a profile created
+   * during application approval and the record of that creation must commit or
+   * roll back together, or the audit trail's first entry for a host is exactly
+   * the one that goes missing.
+   */
+  private async recordProfileEvent(
+    name: string,
+    row: HostProfileRow,
+    options: ProfileEventOptions,
+  ): Promise<void> {
+    const executor = options.executor ?? this.db;
+    await executor.insert(hostProfileEvents).values({
+      hostProfileId: row.id,
+      type: PROFILE_EVENT_TYPES[name] ?? 'UPDATED',
+      actorType: options.actorType ?? 'HOST',
+      actorId: options.actorId,
+      fromStatus: options.fromStatus ?? null,
+      toStatus: row.status,
+      message: options.message ?? null,
+    });
+  }
+
+  /**
    * Records the transition and announces it.
    *
    * The in-process event is for whoever reacts now; the row is for whoever asks
    * later. Both happen here so a lifecycle change can never be published without
    * also being written down — the audit trail is only worth reading if it is
    * complete.
+   *
+   * Deliberately has no executor parameter: announcing inside a transaction
+   * would let listeners act on state that has not committed and may yet roll
+   * back. Callers writing inside a transaction use {@link recordProfileEvent}
+   * and announce afterwards, if anything needs to hear about it at all.
    */
   private async emitProfileEvent(
     name: string,
     row: HostProfileRow,
-    actorId: string,
-    fromStatus?: HostProfileRow['status'],
-    actorType: 'HOST' | 'ADMIN' = 'HOST',
+    options: Omit<ProfileEventOptions, 'executor'>,
   ): Promise<void> {
-    await this.db.insert(hostProfileEvents).values({
-      hostProfileId: row.id,
-      type: PROFILE_EVENT_TYPES[name] ?? 'UPDATED',
-      actorType,
-      actorId,
-      fromStatus: fromStatus ?? null,
-      toStatus: row.status,
-    });
+    await this.recordProfileEvent(name, row, options);
 
     const event: HostProfileEvent = {
       hostProfileId: row.id,
-      hostUserId: actorId,
+      hostUserId: options.actorId,
       status: row.status,
       at: Date.now(),
     };

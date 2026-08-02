@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { HostingModule } from '../hosting/hosting.module';
+import { HostsModule } from '../hosts/hosts.module';
 import { AdminAuthController } from './admin-auth.controller';
 import { AdminDashboardService } from './admin-dashboard.service';
 import { AdminTokenService } from './admin-token.service';
@@ -9,6 +10,8 @@ import { AdminService } from './admin.service';
 import { AuditService } from './audit/audit.service';
 import { AdminHostApplicationsController } from './operations/admin-host-applications.controller';
 import { AdminHostApplicationsService } from './operations/admin-host-applications.service';
+import { AdminHostsController } from './operations/admin-hosts.controller';
+import { AdminHostsService } from './operations/admin-hosts.service';
 
 /**
  * Administration domain.
@@ -22,16 +25,23 @@ import { AdminHostApplicationsService } from './operations/admin-host-applicatio
  * surface area without ever holding a second copy of a business rule.
  */
 @Module({
-  // HostingModule for its HostApplicationService: operations delegates every
-  // review decision to it rather than reimplementing one.
-  imports: [HostingModule],
-  controllers: [AdminAuthController, AdminController, AdminHostApplicationsController],
+  // HostingModule for its HostApplicationService and HostsModule for its
+  // HostsService: operations delegates every review decision and every host
+  // lifecycle change to them rather than reimplementing one.
+  imports: [HostingModule, HostsModule],
+  controllers: [
+    AdminAuthController,
+    AdminController,
+    AdminHostApplicationsController,
+    AdminHostsController,
+  ],
   providers: [
     AdminService,
     AdminTokenService,
     AdminDashboardService,
     AuditService,
     AdminHostApplicationsService,
+    AdminHostsService,
   ],
   exports: [AdminService],
 })

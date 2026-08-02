@@ -7,28 +7,17 @@ import { type BookingRow, bookings } from '../bookings/booking.schema';
 import { conversations } from '../conversations/conversation.schema';
 import { HostExperiencesService } from '../experiences/host-experiences.service';
 import type { ProfileCompleteness } from '../hosts/host-profile-completeness';
+import { isAcceptingBookings, isDiscoverable } from '../hosts/host-profile-status';
 import { HostsService } from '../hosts/hosts.service';
 import { computeReputation } from '../trust/review-rules';
 import { reviews } from '../trust/review.schema';
-
-/** Booking states that mean "this trip is still going to happen". */
-const ACTIVE_STATUSES: BookingRow['status'][] = [
-  'ACCEPTED',
-  'PAYMENT_PROCESSING',
-  'CONFIRMED',
-  'CHECK_IN_PENDING',
-  'IN_PROGRESS',
-  'CHECK_OUT_PENDING',
-];
-
-const CANCELLED_STATUSES: BookingRow['status'][] = [
-  'CANCELLED',
-  'REJECTED',
-  'EXPIRED',
-  'WITHDRAWN',
-  'PAYMENT_EXPIRED',
-  'NO_SHOW',
-];
+import {
+  ACTIVE_BOOKING_STATUSES,
+  CANCELLED_BOOKING_STATUSES,
+  computeGrossRevenue,
+  computeResponsiveness,
+  type Responsiveness,
+} from './host-statistics';
 
 export interface DashboardBookingCounts {
   pendingRequests: number;
@@ -38,12 +27,12 @@ export interface DashboardBookingCounts {
   cancelled: number;
 }
 
-export interface DashboardResponsiveness {
-  /** Share of decided requests out of everything that reached a decision point. */
-  responseRatePercentage: number | null;
-  /** Mean time from request to decision, in minutes. */
-  averageResponseMinutes: number | null;
-}
+/**
+ * Kept as a named export because it is the mobile dashboard's response contract;
+ * the definition itself now lives in `host-statistics`, shared with the
+ * operator-facing Hosts console so the two can never quote different numbers.
+ */
+export type DashboardResponsiveness = Responsiveness;
 
 export interface HostDashboardResponse {
   profile: {
@@ -126,8 +115,11 @@ export class HostDashboardService {
         id: profile.id,
         displayName: profile.displayName,
         status: profile.status,
-        isDiscoverable: profile.status === 'PUBLISHED',
-        acceptingBookings: profile.status === 'PUBLISHED',
+        // Asked of the status machine rather than compared to a literal here:
+        // "discoverable" and "accepting bookings" are lifecycle facts, and the
+        // day they stop being exactly PUBLISHED this must not silently disagree.
+        isDiscoverable: isDiscoverable(profile.status),
+        acceptingBookings: isAcceptingBookings(profile.status),
         completeness,
       },
       bookings: this.countBookings(bookingRows),
@@ -139,8 +131,8 @@ export class HostDashboardService {
         awaitingReview: completed.filter((row) => !reviewedBookingIds.has(row.id)).length,
       },
       conversations: conversationCounts,
-      responsiveness: this.responsiveness(bookingRows),
-      earnings: { completedGross: this.grossValue(completed) },
+      responsiveness: computeResponsiveness(bookingRows),
+      earnings: { completedGross: computeGrossRevenue(bookingRows) },
       experiences: { total: experienceCount },
     };
   }
@@ -184,22 +176,22 @@ export class HostDashboardService {
       pendingRequests: rows.filter((row) => row.status === 'PENDING').length,
       today: rows.filter(
         (row) =>
-          ACTIVE_STATUSES.includes(row.status) &&
+          ACTIVE_BOOKING_STATUSES.includes(row.status) &&
           row.startsAt >= startOfDay &&
           row.startsAt < endOfDay,
       ).length,
       upcoming: rows.filter(
-        (row) => ACTIVE_STATUSES.includes(row.status) && row.startsAt >= endOfDay,
+        (row) => ACTIVE_BOOKING_STATUSES.includes(row.status) && row.startsAt >= endOfDay,
       ).length,
       completed: rows.filter((row) => row.status === 'COMPLETED').length,
-      cancelled: rows.filter((row) => CANCELLED_STATUSES.includes(row.status)).length,
+      cancelled: rows.filter((row) => CANCELLED_BOOKING_STATUSES.includes(row.status)).length,
     };
   }
 
   private upcomingSessions(rows: BookingRow[]): HostDashboardResponse['upcomingSessions'] {
     const now = new Date();
     return rows
-      .filter((row) => ACTIVE_STATUSES.includes(row.status) && row.endsAt >= now)
+      .filter((row) => ACTIVE_BOOKING_STATUSES.includes(row.status) && row.endsAt >= now)
       .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())
       .slice(0, 5)
       .map((row) => ({
@@ -213,47 +205,5 @@ export class HostDashboardService {
         travellerName: null,
         groupSize: row.groupSize,
       }));
-  }
-
-  /**
-   * Responsiveness measured from real decisions rather than a stored counter.
-   *
-   * The denominator is every request that reached a decision point — answered or
-   * left to expire — because ignoring a request is exactly what a response rate
-   * is meant to capture.
-   */
-  private responsiveness(rows: BookingRow[]): DashboardResponsiveness {
-    const answered = rows.filter((row) => row.acceptedAt !== null || row.rejectedAt !== null);
-    const expired = rows.filter((row) => row.status === 'EXPIRED');
-    const decidable = answered.length + expired.length;
-
-    if (decidable === 0) {
-      return { responseRatePercentage: null, averageResponseMinutes: null };
-    }
-
-    const totalMinutes = answered.reduce((sum, row) => {
-      const decidedAt = row.acceptedAt ?? row.rejectedAt!;
-      return sum + Math.max(0, (decidedAt - row.createdAt) / 60_000);
-    }, 0);
-
-    return {
-      responseRatePercentage: Math.round((answered.length / decidable) * 100),
-      averageResponseMinutes:
-        answered.length === 0 ? null : Math.round(totalMinutes / answered.length),
-    };
-  }
-
-  /** Gross booking value of completed trips. Payouts and fees are not modelled. */
-  private grossValue(completed: BookingRow[]): { amount: number; currency: string } | null {
-    const priced = completed.filter(
-      (row) => row.quotedAmount !== null && row.quotedCurrency !== null,
-    );
-    if (priced.length === 0) {
-      return null;
-    }
-    return {
-      amount: priced.reduce((sum, row) => sum + (row.quotedAmount ?? 0), 0),
-      currency: priced[0]!.quotedCurrency!,
-    };
   }
 }

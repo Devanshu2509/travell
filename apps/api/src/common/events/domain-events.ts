@@ -30,6 +30,7 @@ export const REVIEW_REPLY_CREATED = 'review.reply.created';
 export const REVIEW_REMOVED = 'review.removed';
 export const CONVERSATION_ARCHIVED = 'conversation.archived';
 
+export const HOST_PROFILE_CREATED = 'host.profile.created';
 export const HOST_PROFILE_UPDATED = 'host.profile.updated';
 export const HOST_PROFILE_PUBLISHED = 'host.profile.published';
 export const HOST_PROFILE_PAUSED = 'host.profile.paused';
